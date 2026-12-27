@@ -21,8 +21,6 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 :focus-visible{outline:2px solid #4b9bd8;outline-offset:2px}
 .row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
-.auth-bar{padding:14px;margin-bottom:16px;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.16)}
-.auth-bar p{margin:0 0 10px}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .bank-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:14px}
 .qr-wrap{display:grid;gap:8px}
@@ -35,9 +33,18 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 .chip{padding:6px 11px;font-size:13px}
 .pill{padding:4px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
 .note{color:var(--mute);min-height:1.5em;margin-bottom:0}
-details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
+details{position:relative}summary{list-style:none}summary::-webkit-details-marker{display:none}
+.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px;max-width:calc(100vw - 32px);background:rgba(24,29,36,.92)}
+.menu-group{display:grid;gap:6px}
+.menu-user{padding:4px 6px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:13px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.pay-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(6,8,12,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:overlayIn .22s ease-out}
+.overlay{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(6,8,12,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:overlayIn .22s ease-out}
+.pay-overlay{z-index:100}
+.auth-card{width:min(400px,100%);padding:26px;border-radius:26px;border:1px solid var(--line);background:rgba(24,29,36,.92);box-shadow:inset 0 1px 1px rgba(255,255,255,.14),0 24px 70px -20px rgba(0,0,0,.8);animation:popIn .28s ease-out both}
+.auth-card h3{margin:0 0 8px;font-size:20px}
+.auth-card .note{margin-top:10px}
+.auth-actions{display:flex;gap:8px;margin-top:6px}
+.auth-actions .primary{flex:1}
 .pay-card{position:relative;width:min(360px,100%);padding:34px 28px 26px;text-align:center;border-radius:28px;border:1px solid rgba(74,222,128,.35);background:rgba(24,29,36,.88);box-shadow:inset 0 1px 1px rgba(255,255,255,.16),0 24px 70px -20px rgba(0,0,0,.8),0 0 60px -24px rgba(74,222,128,.55);animation:popIn .45s cubic-bezier(.18,.89,.32,1.28) both;overflow:hidden}
 .pay-icon{position:relative;width:88px;height:88px;margin:0 auto 18px;display:grid;place-items:center}
 .pay-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ok);opacity:0;animation:pulseRing 1.3s ease-out .15s infinite}
@@ -55,7 +62,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 @keyframes drawCheck{to{stroke-dashoffset:0}}
 @keyframes pulseRing{0%{transform:scale(.88);opacity:.75}100%{transform:scale(1.65);opacity:0}}
 @keyframes burst{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1)}}
-@media(prefers-reduced-motion:reduce){.pay-overlay,.pay-card,.pay-ring,.pay-spark,.pay-check path{animation:none!important}.pay-check path{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.overlay,.auth-card,.pay-card,.pay-ring,.pay-spark,.pay-check path{animation:none!important}.pay-check path{stroke-dashoffset:0}}
 [hidden]{display:none!important}
 @media(max-width:700px){main,.grid2,.bank-layout{grid-template-columns:1fr}section{padding:18px}}
 </style>
@@ -64,8 +71,22 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 <header class="glass">
   <div class="brand"><span class="logo">IOE</span><div><b>IOE TOOL</b></div></div>
   <span class="pill" data-conn>Đang kiểm tra</span>
-  <details><summary>Cài đặt</summary><div class="menu glass">
-    <button id="forget">Xóa tài khoản đã nhớ</button>
+  <details id="accountMenu">
+    <summary id="accountBtn">Tài khoản</summary>
+    <div class="menu glass">
+      <div id="accountOut" class="menu-group">
+        <button id="openLogin" class="primary" type="button">Đăng nhập</button>
+        <button id="openSignup" type="button">Đăng ký</button>
+      </div>
+      <div id="accountIn" class="menu-group" hidden>
+        <small id="authUser" class="menu-user"></small>
+        <button id="refreshBalance" type="button">Làm mới số dư</button>
+        <button id="authLogout" type="button">Đăng xuất</button>
+      </div>
+    </div>
+  </details>
+  <details id="settingsMenu"><summary>Cài đặt</summary><div class="menu glass">
+    <button id="forget" type="button">Xóa tài khoản đã nhớ</button>
   </div></details>
 </header>
 <main>
@@ -93,29 +114,6 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
     <dl>
       <div><dt>Số dư</dt><dd id="balance">0đ</dd></div>
     </dl>
-
-    <div id="authPanel" class="auth-bar">
-      <p><small>Tài khoản ví Supabase (dùng email riêng để lưu số dư &amp; đơn nạp — <b>không</b> nhập mật khẩu IOE ở đây)</small></p>
-      <div class="grid2">
-        <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="ban@example.com"></label>
-        <label>Mật khẩu (tối thiểu 6 ký tự)<input id="authPass" type="password" autocomplete="current-password" placeholder="••••••"></label>
-      </div>
-      <div class="row wrap">
-        <button id="authLogin" class="primary" type="button">Đăng nhập ví</button>
-        <button id="authSignup" type="button">Đăng ký ví mới</button>
-      </div>
-      <p id="authMsg" class="note" role="status"></p>
-    </div>
-
-    <div id="authActive" class="auth-bar" hidden>
-      <div class="row wrap" style="justify-content:space-between">
-        <div><small>Đang đăng nhập ví</small><b id="authUser"></b></div>
-        <div class="row wrap">
-          <button id="refreshBalance" class="chip" type="button">Làm mới số dư</button>
-          <button id="authLogout" class="chip" type="button">Đăng xuất</button>
-        </div>
-      </div>
-    </div>
 
     <div class="tabs" role="tablist">
       <button id="tabBank" class="primary" type="button" role="tab" aria-selected="true">Chuyển khoản ngân hàng</button>
@@ -187,7 +185,25 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
   </section>
 </main>
 
-<div id="payOverlay" class="pay-overlay" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
+<div id="authOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+  <div class="auth-card">
+    <h3 id="authTitle">Đăng nhập</h3>
+    <div class="tabs">
+      <button id="authTabLogin" class="primary chip" type="button">Đăng nhập</button>
+      <button id="authTabSignup" class="chip" type="button">Đăng ký</button>
+    </div>
+    <p style="margin:0 0 12px"><small>Dùng email riêng để lưu số dư &amp; đơn nạp — <b>không</b> nhập mật khẩu IOE ở đây.</small></p>
+    <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="ban@example.com"></label>
+    <label>Mật khẩu (tối thiểu 6 ký tự)<span class="row"><input id="authPass" type="password" autocomplete="current-password" placeholder="••••••"><button id="authEye" type="button">Hiện</button></span></label>
+    <div class="auth-actions">
+      <button id="authSubmit" class="primary" type="button">Đăng nhập</button>
+      <button id="authClose" type="button">Đóng</button>
+    </div>
+    <p id="authMsg" class="note" role="status"></p>
+  </div>
+</div>
+
+<div id="payOverlay" class="overlay pay-overlay" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
   <div class="pay-card">
     <div id="paySparks" class="pay-sparks" aria-hidden="true"></div>
     <div class="pay-icon" aria-hidden="true">
@@ -237,7 +253,47 @@ const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****'
 const SESSION_KEY = 'ioe_sb_session';
 const ACTIVE_QR_KEY = 'ioe_active_qr';
 const knownStatuses = new Map();
-let session = null, activeQr = null, lastQrSrc = '', pollTimer = null, countdownTimer = null, payHideTimer = null, creatingQr = false;
+let session = null, activeQr = null, lastQrSrc = '', pollTimer = null, countdownTimer = null, payHideTimer = null, creatingQr = false, authMode = 'login';
+
+$('accountMenu').ontoggle = () => { if ($('accountMenu').open) $('settingsMenu').open = false; };
+$('settingsMenu').ontoggle = () => { if ($('settingsMenu').open) $('accountMenu').open = false; };
+document.addEventListener('click', e => {
+  if (!$('accountMenu').contains(e.target)) $('accountMenu').open = false;
+  if (!$('settingsMenu').contains(e.target)) $('settingsMenu').open = false;
+});
+
+function setAuthMode(mode) {
+  authMode = mode === 'signup' ? 'signup' : 'login';
+  const isLogin = authMode === 'login';
+  $('authTitle').textContent = isLogin ? 'Đăng nhập' : 'Đăng ký';
+  $('authSubmit').textContent = isLogin ? 'Đăng nhập' : 'Đăng ký';
+  $('authTabLogin').classList.toggle('primary', isLogin);
+  $('authTabSignup').classList.toggle('primary', !isLogin);
+  $('authPass').autocomplete = isLogin ? 'current-password' : 'new-password';
+  $('authMsg').textContent = '';
+}
+function openAuthModal(mode = 'login') {
+  $('accountMenu').open = false;
+  $('settingsMenu').open = false;
+  setAuthMode(mode);
+  $('authOverlay').hidden = false;
+  $('authEmail').focus();
+}
+function closeAuthModal() {
+  $('authOverlay').hidden = true;
+  $('authPass').value = '';
+  $('authPass').type = 'password';
+  $('authEye').textContent = 'Hiện';
+  $('authMsg').textContent = '';
+}
+$('openLogin').onclick = () => openAuthModal('login');
+$('openSignup').onclick = () => openAuthModal('signup');
+$('authTabLogin').onclick = () => setAuthMode('login');
+$('authTabSignup').onclick = () => setAuthMode('signup');
+$('authClose').onclick = closeAuthModal;
+$('authOverlay').onclick = e => { if (e.target === $('authOverlay')) closeAuthModal(); };
+$('authEye').onclick = () => { const p = $('authPass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('authEye').textContent = show ? 'Ẩn' : 'Hiện'; };
+$('authEmail').onkeydown = $('authPass').onkeydown = e => { if (e.key === 'Enter') $('authSubmit').click(); };
 
 function showPaySuccess(amount, memo, balance) {
   $('payAmount').textContent = `+${fmtMoney(amount)}`;
@@ -267,7 +323,14 @@ function hidePaySuccess() {
 }
 $('payClose').onclick = hidePaySuccess;
 $('payOverlay').onclick = e => { if (e.target === $('payOverlay')) hidePaySuccess(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('payOverlay').hidden) hidePaySuccess(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('payOverlay').hidden) hidePaySuccess();
+    else if (!$('authOverlay').hidden) closeAuthModal();
+    $('accountMenu').open = false;
+    $('settingsMenu').open = false;
+  }
+});
 
 function stopPolling() {
   clearInterval(pollTimer);
@@ -349,7 +412,7 @@ async function ensureToken() {
 }
 async function sbAuthed(path, opts = {}) {
   const ok = await ensureToken();
-  if (!ok) throw new Error('Vui lòng đăng nhập ví trước.');
+  if (!ok) throw new Error('Vui lòng đăng nhập tài khoản trước.');
   try {
     return await sbRaw(path, opts, true);
   } catch (e) {
@@ -357,7 +420,7 @@ async function sbAuthed(path, opts = {}) {
       saveSession(null);
       saveActiveQr(null);
       renderAuth();
-      throw new Error('Phiên đăng nhập ví đã hết hạn. Vui lòng đăng nhập lại.');
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
     throw e;
   }
@@ -390,7 +453,7 @@ function renderQrBox(placeholder) {
     stopCountdown();
     box.textContent = placeholder || (session?.user?.id
       ? 'Bấm "Tạo mã QR nạp tiền" để tạo đơn và hiển thị mã QR.'
-      : 'Đăng nhập ví Supabase để tạo mã QR nạp tiền.');
+      : 'Đăng nhập ở mục "Tài khoản" để tạo mã QR nạp tiền.');
     return;
   }
 
@@ -435,8 +498,8 @@ function startCountdown() {
 async function createQrOrder(isAutoRenew = false) {
   if (creatingQr) return;
   if (!session?.user?.id) {
-    $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi tạo mã QR.';
-    $('authEmail').focus();
+    openAuthModal('login');
+    $('authMsg').textContent = 'Vui lòng đăng nhập để tạo mã QR nạp tiền.';
     return;
   }
   const amount = isAutoRenew ? (activeQr?.amount || getBankAmount()) : getBankAmount();
@@ -484,8 +547,8 @@ async function createQrOrder(isAutoRenew = false) {
 
 function renderAuth() {
   const loggedIn = Boolean(session?.user?.id);
-  $('authPanel').hidden = loggedIn;
-  $('authActive').hidden = !loggedIn;
+  $('accountOut').hidden = loggedIn;
+  $('accountIn').hidden = !loggedIn;
   $('authUser').textContent = loggedIn ? (session.user.email || session.user.id) : '';
   if (!loggedIn) {
     stopPolling();
@@ -541,55 +604,49 @@ document.addEventListener('visibilitychange', () => {
     loadWallet(true);
   }
 });
-$('authLogin').onclick = async () => {
+$('authSubmit').onclick = async () => {
   const email = $('authEmail').value.trim();
   const password = $('authPass').value;
-  if (!email || !password) { $('authMsg').textContent = 'Vui lòng nhập email và mật khẩu.'; return; }
-  $('authMsg').textContent = 'Đang đăng nhập...';
-  try {
-    const data = await sbRaw('/auth/v1/token?grant_type=password', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    });
-    saveSession(data);
-    $('authPass').value = '';
-    $('authMsg').textContent = '';
-    renderAuth();
-    await loadWallet();
-  } catch (e) {
-    $('authMsg').textContent = 'Đăng nhập thất bại: ' + e.message;
+  const isLogin = authMode === 'login';
+  if (!email || (!isLogin ? password.length < 6 : !password)) {
+    $('authMsg').textContent = isLogin
+      ? 'Vui lòng nhập email và mật khẩu.'
+      : 'Nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.';
+    return;
   }
-};
-$('authSignup').onclick = async () => {
-  const email = $('authEmail').value.trim();
-  const password = $('authPass').value;
-  if (!email || password.length < 6) { $('authMsg').textContent = 'Nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.'; return; }
-  $('authMsg').textContent = 'Đang đăng ký...';
+  $('authSubmit').disabled = true;
+  $('authMsg').textContent = isLogin ? 'Đang đăng nhập...' : 'Đang đăng ký...';
   try {
-    const data = await sbRaw('/auth/v1/signup', {
+    const path = isLogin ? '/auth/v1/token?grant_type=password' : '/auth/v1/signup';
+    const data = await sbRaw(path, {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
-    $('authPass').value = '';
     if (data?.access_token) {
       saveSession(data);
-      $('authMsg').textContent = '';
+      closeAuthModal();
       renderAuth();
+      $('topupMsg').textContent = isLogin ? 'Đã đăng nhập tài khoản.' : 'Đã tạo và đăng nhập tài khoản.';
       await loadWallet();
     } else {
+      $('authPass').value = '';
       $('authMsg').textContent = 'Đăng ký thành công! Vui lòng mở email xác nhận rồi đăng nhập.';
     }
   } catch (e) {
-    $('authMsg').textContent = 'Đăng ký thất bại: ' + e.message;
+    $('authMsg').textContent = (isLogin ? 'Đăng nhập thất bại: ' : 'Đăng ký thất bại: ') + e.message;
+  } finally {
+    $('authSubmit').disabled = false;
   }
 };
 $('authLogout').onclick = async () => {
+  $('accountMenu').open = false;
   try { if (session?.access_token) await sbRaw('/auth/v1/logout', { method: 'POST' }, true); } catch {}
   saveSession(null);
   renderAuth();
-  $('topupMsg').textContent = 'Đã đăng xuất ví.';
+  $('topupMsg').textContent = 'Đã đăng xuất tài khoản.';
 };
 $('refreshBalance').onclick = async () => {
+  $('accountMenu').open = false;
   $('topupMsg').textContent = 'Đang cập nhật số dư...';
   await loadWallet();
   if ($('payOverlay').hidden) $('topupMsg').textContent = 'Đã làm mới số dư.';
@@ -676,8 +733,8 @@ $('topupBtn').onclick = async () => {
     return;
   }
   if (!session?.user?.id) {
-    $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi gửi yêu cầu.';
-    $('authEmail').focus();
+    openAuthModal('login');
+    $('authMsg').textContent = 'Vui lòng đăng nhập để gửi yêu cầu nạp thẻ.';
     return;
   }
   $('topupBtn').disabled = true;
@@ -707,7 +764,7 @@ $('topupBtn').onclick = async () => {
   }
 };
 $('remember').onchange = e => { if (!e.target.checked) store.set('user', null); };
-$('forget').onclick = () => { store.set('user', null); $('user').value = ''; $('remember').checked = false; };
+$('forget').onclick = () => { $('settingsMenu').open = false; store.set('user', null); $('user').value = ''; $('remember').checked = false; };
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
 loadSession();
