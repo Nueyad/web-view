@@ -116,7 +116,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
       <div class="bank-layout">
         <div id="bankQr" class="qr">Đang tải mã QR...</div>
         <div class="kv">
-          <div class="item"><div><small>Ngân hàng</small><b id="bankName">MB bank</b></div></div>
+          <div class="item"><div><small>Ngân hàng</small><b id="bankName">MB Bank</b></div></div>
           <div class="item"><div><small>Số tài khoản</small><b id="bankAcc">0798453199</b></div><button id="bankCopyAcc" class="chip" type="button">Sao chép</button></div>
           <div class="item"><div><small>Chủ tài khoản</small><b id="bankOwner">NGUYEN VAN CONG THANH</b></div></div>
           <div class="item"><div><small>Số tiền</small><b id="bankAmtText">50.000đ</b></div><button id="bankCopyAmt" class="chip" type="button">Sao chép</button></div>
@@ -184,9 +184,9 @@ const SUPABASE_CONFIG = {
 
 const BANK_CONFIG = {
   configured: true,
-  bankId: 'TCB',
-  bankName: 'Techcombank',
-  accountNumber: '1907 6874 2810 15',
+  bankId: 'MB',
+  bankName: 'MB Bank',
+  accountNumber: '0798453199',
   accountOwner: 'NGUYEN VAN CONG THANH',
   memoPrefix: 'IOE'
 };
@@ -201,8 +201,20 @@ const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
 const statusLabel = { pending: 'Chờ xác nhận', paid: 'Thành công', failed: 'Thất bại' };
 const SESSION_KEY = 'ioe_sb_session';
-let session = null, memoCode = '', lastQrSrc = '', qrTimer;
+const knownStatuses = new Map();
+let session = null, memoCode = '', lastQrSrc = '', qrTimer, pollTimer = null;
 
+function stopPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
+function syncPolling(hasPending) {
+  if (!hasPending || !session?.user?.id) { stopPolling(); return; }
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    if (!document.hidden && session?.user?.id) loadWallet(true);
+  }, 5000);
+}
 function saveSession(data) {
   if (!data?.access_token) {
     session = null;
@@ -275,11 +287,13 @@ function renderAuth() {
   $('authActive').hidden = !loggedIn;
   $('authUser').textContent = loggedIn ? (session.user.email || session.user.id) : '';
   if (!loggedIn) {
+    stopPolling();
+    knownStatuses.clear();
     $('balance').textContent = '0đ';
     $('topupHistory').textContent = 'Đăng nhập ví để xem lịch sử nạp tiền.';
   }
 }
-async function loadWallet() {
+async function loadWallet(silent = false) {
   if (!session?.user?.id) return;
   try {
     const [profiles, orders] = await Promise.all([
@@ -288,8 +302,25 @@ async function loadWallet() {
     ]);
     const bal = profiles?.[0]?.balance ?? 0;
     $('balance').textContent = fmtMoney(bal);
-    if (orders?.length) {
-      $('topupHistory').textContent = orders.map(o => {
+
+    const list = orders || [];
+    const hadSnapshot = knownStatuses.size > 0;
+    for (const o of list) {
+      const prev = knownStatuses.get(o.memo);
+      if (hadSnapshot && prev === 'pending' && o.status === 'paid') {
+        const label = o.method === 'bank' ? 'chuyển khoản' : `thẻ ${o.card_type || ''}`.trim();
+        $('topupMsg').textContent = `Đã nhận ${label} ${fmtMoney(o.amount)} (${o.memo})! Số dư đã được cộng tự động.`;
+        log(`Đã tự xác nhận ${label} ${fmtMoney(o.amount)} | ${o.memo}.`);
+        if (o.method === 'bank' && o.memo === memoCode) {
+          makeMemo();
+          renderBank(false);
+        }
+      }
+      knownStatuses.set(o.memo, o.status);
+    }
+
+    if (list.length) {
+      $('topupHistory').textContent = list.map(o => {
         const t = new Date(o.created_at).toLocaleString('vi-VN');
         const info = o.method === 'bank'
           ? `CK ${fmtMoney(o.amount)} | ND: ${o.memo}`
@@ -299,11 +330,17 @@ async function loadWallet() {
     } else {
       $('topupHistory').textContent = 'Chưa có lịch sử nạp tiền.';
     }
+    syncPolling(list.some(o => o.status === 'pending'));
   } catch (e) {
-    $('topupMsg').textContent = 'Không tải được dữ liệu ví: ' + e.message;
-    log('Lỗi tải dữ liệu ví: ' + e.message);
+    if (!silent) {
+      $('topupMsg').textContent = 'Không tải được dữ liệu ví: ' + e.message;
+      log('Lỗi tải dữ liệu ví: ' + e.message);
+    }
   }
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && session?.user?.id) loadWallet(true);
+});
 $('authLogin').onclick = async () => {
   const email = $('authEmail').value.trim();
   const password = $('authPass').value;
@@ -472,7 +509,8 @@ $('bankDoneBtn').onclick = async () => {
         status: 'pending'
       })
     });
-    $('topupMsg').textContent = `Đã tạo đơn ${memoCode} (${fmtMoney(amount)}) ở trạng thái Chờ xác nhận. Sau khi chuyển đúng nội dung, bấm "Làm mới số dư".`;
+    knownStatuses.set(memoCode, 'pending');
+    $('topupMsg').textContent = `Đã tạo đơn ${memoCode} (${fmtMoney(amount)}). Hệ thống sẽ tự kiểm tra mỗi 5 giây sau khi bạn chuyển khoản đúng nội dung.`;
     log(`Đã tạo đơn CK ${fmtMoney(amount)} | ${memoCode}.`);
     await loadWallet();
   } catch (e) {
@@ -538,6 +576,7 @@ $('topupBtn').onclick = async () => {
         status: 'pending'
       })
     });
+    knownStatuses.set(cardMemo, 'pending');
     $('topupMsg').textContent = 'Đã lưu yêu cầu thẻ cào (Chờ xác nhận). Mã PIN thẻ không được lưu hay gửi đi do chưa nối cổng gạch thẻ.';
     log(`Đã lưu yêu cầu thẻ ${type} ${fmtMoney(amount)} (chờ xử lý).`);
     await loadWallet();
