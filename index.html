@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://img.vietqr.io; connect-src https://bbfrxvpyfzheblycvffs.supabase.co; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IOE TOOL</title><style>
-:root{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--line:rgba(255,255,255,.12);color-scheme:dark}
+:root{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--ok:#4ade80;--line:rgba(255,255,255,.12);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;padding:16px;min-height:100vh;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(circle at 12% 8%,var(--blue),transparent 38%),radial-gradient(circle at 90% 70%,#9aa6b555,transparent 42%),var(--bg) fixed}
 .glass{background:var(--glass);backdrop-filter:blur(28px) saturate(150%);-webkit-backdrop-filter:blur(28px) saturate(150%);border:1px solid var(--line);border-radius:26px;box-shadow:inset 0 1px 1px var(--edge),0 18px 50px -30px #0007}
@@ -34,10 +34,29 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 .kv .item div{min-width:0}.kv small{font-size:12px}.kv b{overflow-wrap:anywhere}
 .chip{padding:6px 11px;font-size:13px}
 .pill{padding:4px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
-.note{color:var(--mute);min-height:1.5em}
+.note{color:var(--mute);min-height:1.5em;margin-bottom:0}
 details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 #log,pre{max-height:220px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--mute)}
+.pay-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(6,8,12,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:overlayIn .22s ease-out}
+.pay-card{position:relative;width:min(360px,100%);padding:34px 28px 26px;text-align:center;border-radius:28px;border:1px solid rgba(74,222,128,.35);background:rgba(24,29,36,.88);box-shadow:inset 0 1px 1px rgba(255,255,255,.16),0 24px 70px -20px rgba(0,0,0,.8),0 0 60px -24px rgba(74,222,128,.55);animation:popIn .45s cubic-bezier(.18,.89,.32,1.28) both;overflow:hidden}
+.pay-icon{position:relative;width:88px;height:88px;margin:0 auto 18px;display:grid;place-items:center}
+.pay-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ok);opacity:0;animation:pulseRing 1.3s ease-out .15s infinite}
+.pay-circle{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:rgba(74,222,128,.16);border:2px solid var(--ok);box-shadow:0 0 32px -4px rgba(74,222,128,.5)}
+.pay-check{width:46px;height:46px;stroke:var(--ok);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.pay-check path{stroke-dasharray:60;stroke-dashoffset:60;animation:drawCheck .48s ease-out .22s forwards}
+.pay-sparks{position:absolute;left:50%;top:78px;width:0;height:0;pointer-events:none}
+.pay-spark{position:absolute;width:8px;height:8px;border-radius:50%;animation:burst .9s cubic-bezier(.16,.84,.44,1) .12s both}
+.pay-title{margin:0 0 6px;font-size:22px;font-weight:700;color:var(--ink)}
+.pay-amount{margin:0 0 6px;font-size:28px;font-weight:800;color:var(--ok);letter-spacing:.3px}
+.pay-sub{margin:0 0 22px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+#payClose{min-width:120px;background:rgba(74,222,128,.18);border-color:rgba(74,222,128,.45);color:var(--ink);font-weight:600}
+@keyframes overlayIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{0%{opacity:0;transform:scale(.72) translateY(14px)}65%{opacity:1;transform:scale(1.04) translateY(0)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+@keyframes pulseRing{0%{transform:scale(.88);opacity:.75}100%{transform:scale(1.65);opacity:0}}
+@keyframes burst{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1)}}
+@media(prefers-reduced-motion:reduce){.pay-overlay,.pay-card,.pay-ring,.pay-spark,.pay-check path{animation:none!important}.pay-check path{stroke-dashoffset:0}}
 [hidden]{display:none!important}
 @media(max-width:700px){main,.grid2,.bank-layout{grid-template-columns:1fr}section{padding:18px}}
 </style>
@@ -166,7 +185,6 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
     </div>
 
     <p id="topupMsg" class="note" role="status"></p>
-    <pre id="topupHistory">Đăng nhập ví để xem lịch sử nạp tiền.</pre>
   </section>
   <section class="glass">
     <h2>Kết quả</h2>
@@ -178,6 +196,25 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
   </section>
   <section class="glass"><h2>Nhật ký hoạt động</h2><ol id="log"></ol></section>
 </main>
+
+<div id="payOverlay" class="pay-overlay" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
+  <div class="pay-card">
+    <div id="paySparks" class="pay-sparks" aria-hidden="true"></div>
+    <div class="pay-icon" aria-hidden="true">
+      <span class="pay-ring"></span>
+      <div class="pay-circle">
+        <svg class="pay-check" viewBox="0 0 48 48">
+          <path d="M11 25l9 9 17-19"></path>
+        </svg>
+      </div>
+    </div>
+    <h3 id="payTitle" class="pay-title">Thành công!</h3>
+    <p id="payAmount" class="pay-amount">+0đ</p>
+    <p id="paySub" class="pay-sub"></p>
+    <button id="payClose" type="button">Đóng</button>
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 
@@ -208,11 +245,40 @@ const fmtCountdown = ms => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
-const statusLabel = { pending: 'Chờ xác nhận', paid: 'Thành công', failed: 'Thất bại' };
 const SESSION_KEY = 'ioe_sb_session';
 const ACTIVE_QR_KEY = 'ioe_active_qr';
 const knownStatuses = new Map();
-let session = null, activeQr = null, lastQrSrc = '', pollTimer = null, countdownTimer = null, creatingQr = false;
+let session = null, activeQr = null, lastQrSrc = '', pollTimer = null, countdownTimer = null, payHideTimer = null, creatingQr = false;
+
+function showPaySuccess(amount, memo, balance) {
+  $('payAmount').textContent = `+${fmtMoney(amount)}`;
+  $('paySub').textContent = `Đã nhận thanh toán ${memo} · Số dư: ${fmtMoney(balance)}`;
+  const sparks = $('paySparks');
+  const colors = ['#4ade80', '#38bdf8', '#fbbf24', '#a78bfa', '#f472b6'];
+  const dots = Array.from({ length: 14 }, (_, idx) => {
+    const angle = (Math.PI * 2 * idx) / 14;
+    const dist = 70 + (idx % 3) * 26;
+    const s = document.createElement('span');
+    s.className = 'pay-spark';
+    s.style.background = colors[idx % colors.length];
+    s.style.setProperty('--x', `${Math.round(Math.cos(angle) * dist)}px`);
+    s.style.setProperty('--y', `${Math.round(Math.sin(angle) * dist)}px`);
+    return s;
+  });
+  sparks.replaceChildren(...dots);
+  $('payOverlay').hidden = false;
+  $('payClose').focus();
+  clearTimeout(payHideTimer);
+  payHideTimer = setTimeout(hidePaySuccess, 6000);
+}
+function hidePaySuccess() {
+  clearTimeout(payHideTimer);
+  payHideTimer = null;
+  $('payOverlay').hidden = true;
+}
+$('payClose').onclick = hidePaySuccess;
+$('payOverlay').onclick = e => { if (e.target === $('payOverlay')) hidePaySuccess(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('payOverlay').hidden) hidePaySuccess(); });
 
 function stopPolling() {
   clearInterval(pollTimer);
@@ -415,10 +481,9 @@ async function createQrOrder(isAutoRenew = false) {
     });
     $('bankAmount').value = amount;
     renderQrBox();
-    const note = isAutoRenew
+    $('topupMsg').textContent = isAutoRenew
       ? `Mã ${oldMemo} đã hết hạn 10 phút — đã tự tạo mã mới ${memo} (${fmtMoney(amount)}).`
-      : `Đã tạo mã QR ${memo} (${fmtMoney(amount)}). Hiệu lực 10 phút — chuyển xong web sẽ tự xác nhận.`;
-    $('topupMsg').textContent = note;
+      : `Đã tạo mã QR ${memo} (${fmtMoney(amount)}). Hiệu lực 10 phút.`;
     log(isAutoRenew ? `Tự gia hạn QR mới ${memo} (${fmtMoney(amount)}).` : `Đã tạo QR nạp ${fmtMoney(amount)} | ${memo}.`);
     await loadWallet(true);
   } catch (e) {
@@ -441,7 +506,6 @@ function renderAuth() {
     knownStatuses.clear();
     saveActiveQr(null);
     $('balance').textContent = '0đ';
-    $('topupHistory').textContent = 'Đăng nhập ví để xem lịch sử nạp tiền.';
   } else {
     loadActiveQr();
   }
@@ -452,43 +516,32 @@ async function loadWallet(silent = false) {
   try {
     const [profiles, orders] = await Promise.all([
       sbAuthed('/rest/v1/profiles?select=balance&limit=1'),
-      sbAuthed('/rest/v1/topup_orders?select=method,amount,memo,card_type,card_serial_masked,status,created_at&order=created_at.desc&limit=20')
+      sbAuthed('/rest/v1/topup_orders?select=method,amount,memo,card_type,status,created_at&order=created_at.desc&limit=20')
     ]);
     const bal = profiles?.[0]?.balance ?? 0;
     $('balance').textContent = fmtMoney(bal);
 
     const list = orders || [];
     const hadSnapshot = knownStatuses.size > 0;
-    let activePaidMsg = '';
+    let paidEvent = null;
     for (const o of list) {
       const prev = knownStatuses.get(o.memo);
       if (hadSnapshot && prev === 'pending' && o.status === 'paid') {
         const label = o.method === 'bank' ? 'chuyển khoản' : `thẻ ${o.card_type || ''}`.trim();
-        const msg = `Đã nhận ${label} ${fmtMoney(o.amount)} (${o.memo})! Số dư đã được cộng tự động.`;
-        $('topupMsg').textContent = msg;
         log(`Đã tự xác nhận ${label} ${fmtMoney(o.amount)} | ${o.memo}.`);
-        if (activeQr && o.memo === activeQr.memo) activePaidMsg = msg;
+        paidEvent = o;
       }
       if (activeQr && o.memo === activeQr.memo && o.status !== 'pending') {
         saveActiveQr(null);
         renderQrBox(o.status === 'paid'
-          ? 'Đã nhận tiền thành công! Bấm "Tạo mã QR nạp tiền" nếu muốn nạp thêm.'
+          ? 'Thành công! Bấm "Tạo mã QR nạp tiền" nếu muốn nạp thêm.'
           : 'Đơn này đã kết thúc. Bấm "Tạo mã QR nạp tiền" để tạo đơn mới.');
       }
       knownStatuses.set(o.memo, o.status);
     }
-    if (activePaidMsg) $('topupMsg').textContent = activePaidMsg;
-
-    if (list.length) {
-      $('topupHistory').textContent = list.map(o => {
-        const t = new Date(o.created_at).toLocaleString('vi-VN');
-        const info = o.method === 'bank'
-          ? `CK ${fmtMoney(o.amount)} | ND: ${o.memo}`
-          : `Thẻ ${o.card_type || ''} ${fmtMoney(o.amount)} | Seri: ${o.card_serial_masked || '****'}`;
-        return `${t} | ${info} | ${statusLabel[o.status] || o.status}`;
-      }).join('\n');
-    } else {
-      $('topupHistory').textContent = 'Chưa có lịch sử nạp tiền.';
+    if (paidEvent) {
+      $('topupMsg').textContent = '';
+      showPaySuccess(paidEvent.amount, paidEvent.memo, bal);
     }
     syncPolling(list.some(o => o.status === 'pending'));
   } catch (e) {
@@ -559,7 +612,7 @@ $('authLogout').onclick = async () => {
 $('refreshBalance').onclick = async () => {
   $('topupMsg').textContent = 'Đang cập nhật số dư...';
   await loadWallet();
-  $('topupMsg').textContent = 'Đã làm mới số dư và lịch sử.';
+  if ($('payOverlay').hidden) $('topupMsg').textContent = 'Đã làm mới số dư.';
 };
 
 async function api(path) {
@@ -665,8 +718,8 @@ $('topupBtn').onclick = async () => {
       })
     });
     knownStatuses.set(cardMemo, 'pending');
-    $('topupMsg').textContent = 'Đã lưu yêu cầu thẻ cào (Chờ xác nhận). Mã PIN thẻ không được lưu hay gửi đi do chưa nối cổng gạch thẻ.';
-    log(`Đã lưu yêu cầu thẻ ${type} ${fmtMoney(amount)} (chờ xử lý).`);
+    $('topupMsg').textContent = 'Đã gửi yêu cầu thẻ cào. Mã PIN thẻ không được lưu hay gửi đi do chưa nối cổng gạch thẻ.';
+    log(`Đã lưu yêu cầu thẻ ${type} ${fmtMoney(amount)}.`);
     await loadWallet();
   } catch (e) {
     $('topupMsg').textContent = 'Không lưu được yêu cầu thẻ cào: ' + e.message;
