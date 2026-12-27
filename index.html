@@ -119,7 +119,7 @@ async function checkStatus() {
   try {
     const s = await api('status');
     conn(s.configured ? 'Chưa kết nối' : 'CHƯA CẤU HÌNH');
-    $('msg').textContent = s.configured ? '' : 'Chưa có phương thức tích hợp chính thức của IOE. Đừng nhập mật khẩu lúc này.';
+    $('msg').textContent = s.configured ? '' : '';
     log('Đã kiểm tra trạng thái kết nối.');
     return s;
   } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; log(e.message); }
