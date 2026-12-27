@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://img.vietqr.io; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://img.vietqr.io; connect-src https://bbfrxvpyfzheblycvffs.supabase.co; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IOE TOOL</title><style>
 :root{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--line:rgba(255,255,255,.12);color-scheme:dark}
 *{box-sizing:border-box}
@@ -21,6 +21,8 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 :focus-visible{outline:2px solid #4b9bd8;outline-offset:2px}
 .row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.auth-bar{padding:14px;margin-bottom:16px;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.16)}
+.auth-bar p{margin:0 0 10px}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .bank-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:14px}
 .qr{display:grid;place-items:center;text-align:center;min-height:220px;padding:12px;border:1px dashed var(--line);border-radius:18px;background:rgba(0,0,0,.18);color:var(--mute);font-size:13px}
@@ -50,9 +52,9 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
   <section class="glass login">
     <h1>CONNECT TO IOE</h1>
     <label>Tài khoản IOE<input id="user" autocomplete="username"></label>
-    <label>Mật khẩu IOE<span class="row"><input id="pass" type="password" autocomplete="current-password"><button id="eye">Hiện</button></span></label>
+    <label>Mật khẩu IOE<span class="row"><input id="pass" type="password" autocomplete="current-password"><button id="eye" type="button">Hiện</button></span></label>
     <label class="check"><input id="remember" type="checkbox"> Ghi nhớ tài khoản</label>
-    <button id="connect" class="primary">CONNECT</button>
+    <button id="connect" class="primary" type="button">CONNECT</button>
     <p>Trạng thái: <span class="pill" data-conn>Chưa kết nối</span></p>
     <p id="msg" class="note" role="status"></p>
   </section>
@@ -64,13 +66,37 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
       <div><dt>Solver Status</dt><dd>CHƯA CẤU HÌNH</dd></div>
       <div><dt>Current Exercise</dt><dd>Không có</dd></div>
     </dl>
-    <div class="row wrap"><button disabled>START AUTO SOLVER</button><button disabled>PAUSE</button><button disabled>RESUME</button><button disabled>STOP</button><button id="refresh">REFRESH SESSION</button></div>
+    <div class="row wrap"><button disabled>START AUTO SOLVER</button><button disabled>PAUSE</button><button disabled>RESUME</button><button disabled>STOP</button><button id="refresh" type="button">REFRESH SESSION</button></div>
   </section>
   <section class="glass wide" id="topup">
     <h2>NẠP TIỀN</h2>
     <dl>
       <div><dt>Số dư</dt><dd id="balance">0đ</dd></div>
     </dl>
+
+    <div id="authPanel" class="auth-bar">
+      <p><small>Tài khoản ví Supabase (dùng email riêng để lưu số dư &amp; đơn nạp — <b>không</b> nhập mật khẩu IOE ở đây)</small></p>
+      <div class="grid2">
+        <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="ban@example.com"></label>
+        <label>Mật khẩu (tối thiểu 6 ký tự)<input id="authPass" type="password" autocomplete="current-password" placeholder="••••••"></label>
+      </div>
+      <div class="row wrap">
+        <button id="authLogin" class="primary" type="button">Đăng nhập ví</button>
+        <button id="authSignup" type="button">Đăng ký ví mới</button>
+      </div>
+      <p id="authMsg" class="note" role="status"></p>
+    </div>
+
+    <div id="authActive" class="auth-bar" hidden>
+      <div class="row wrap" style="justify-content:space-between">
+        <div><small>Đang đăng nhập ví</small><b id="authUser"></b></div>
+        <div class="row wrap">
+          <button id="refreshBalance" class="chip" type="button">Làm mới số dư</button>
+          <button id="authLogout" class="chip" type="button">Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+
     <div class="tabs" role="tablist">
       <button id="tabBank" class="primary" type="button" role="tab" aria-selected="true">Chuyển khoản ngân hàng</button>
       <button id="tabCard" type="button" role="tab" aria-selected="false">Thẻ cào</button>
@@ -136,7 +162,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
     </div>
 
     <p id="topupMsg" class="note" role="status"></p>
-    <pre id="topupHistory">Chưa có lịch sử nạp tiền.</pre>
+    <pre id="topupHistory">Đăng nhập ví để xem lịch sử nạp tiền.</pre>
   </section>
   <section class="glass">
     <h2>Kết quả</h2>
@@ -151,6 +177,11 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 <script>
 const $ = id => document.getElementById(id);
 
+const SUPABASE_CONFIG = {
+  url: 'https://bbfrxvpyfzheblycvffs.supabase.co',
+  key: 'sb_publishable_JHyk1t6FIAtQxuATJUdisQ_9ZOS6NiX'
+};
+
 const BANK_CONFIG = {
   configured: true,
   bankId: 'TCB',
@@ -160,31 +191,200 @@ const BANK_CONFIG = {
   memoPrefix: 'IOE'
 };
 
-const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+};
 const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
 const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
-const topupItems = [];
-let memoCode = '', lastQrSrc = '', qrTimer;
+const statusLabel = { pending: 'Chờ xác nhận', paid: 'Thành công', failed: 'Thất bại' };
+const SESSION_KEY = 'ioe_sb_session';
+let session = null, memoCode = '', lastQrSrc = '', qrTimer;
+
+function saveSession(data) {
+  if (!data?.access_token) {
+    session = null;
+    store.set(SESSION_KEY, null);
+    return;
+  }
+  session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token || session?.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+    user: data.user || session?.user
+  };
+  store.set(SESSION_KEY, JSON.stringify(session));
+}
+function loadSession() {
+  try {
+    const raw = store.get(SESSION_KEY);
+    if (raw) session = JSON.parse(raw);
+  } catch { session = null; }
+}
+async function sbRaw(path, opts = {}, useAuth = false) {
+  const headers = { apikey: SUPABASE_CONFIG.key, 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (useAuth && session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  const res = await fetch(SUPABASE_CONFIG.url + path, { ...opts, headers });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) {
+    const msg = json?.msg || json?.error_description || json?.message || json?.error || `HTTP ${res.status}`;
+    const err = new Error(msg);
+    err.status = res.status;
+    err.code = json?.code;
+    throw err;
+  }
+  return json;
+}
+async function ensureToken() {
+  if (!session?.access_token) return false;
+  if (session.expires_at && session.expires_at - 60 > Date.now() / 1000) return true;
+  if (!session.refresh_token) { saveSession(null); return false; }
+  try {
+    const data = await sbRaw('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    saveSession(data);
+    return true;
+  } catch {
+    saveSession(null);
+    return false;
+  }
+}
+async function sbAuthed(path, opts = {}) {
+  const ok = await ensureToken();
+  if (!ok) throw new Error('Vui lòng đăng nhập ví trước.');
+  try {
+    return await sbRaw(path, opts, true);
+  } catch (e) {
+    if (e.status === 401) {
+      saveSession(null);
+      renderAuth();
+      throw new Error('Phiên đăng nhập ví đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+    throw e;
+  }
+}
+function renderAuth() {
+  const loggedIn = Boolean(session?.user?.id);
+  $('authPanel').hidden = loggedIn;
+  $('authActive').hidden = !loggedIn;
+  $('authUser').textContent = loggedIn ? (session.user.email || session.user.id) : '';
+  if (!loggedIn) {
+    $('balance').textContent = '0đ';
+    $('topupHistory').textContent = 'Đăng nhập ví để xem lịch sử nạp tiền.';
+  }
+}
+async function loadWallet() {
+  if (!session?.user?.id) return;
+  try {
+    const [profiles, orders] = await Promise.all([
+      sbAuthed('/rest/v1/profiles?select=balance&limit=1'),
+      sbAuthed('/rest/v1/topup_orders?select=method,amount,memo,card_type,card_serial_masked,status,created_at&order=created_at.desc&limit=20')
+    ]);
+    const bal = profiles?.[0]?.balance ?? 0;
+    $('balance').textContent = fmtMoney(bal);
+    if (orders?.length) {
+      $('topupHistory').textContent = orders.map(o => {
+        const t = new Date(o.created_at).toLocaleString('vi-VN');
+        const info = o.method === 'bank'
+          ? `CK ${fmtMoney(o.amount)} | ND: ${o.memo}`
+          : `Thẻ ${o.card_type || ''} ${fmtMoney(o.amount)} | Seri: ${o.card_serial_masked || '****'}`;
+        return `${t} | ${info} | ${statusLabel[o.status] || o.status}`;
+      }).join('\n');
+    } else {
+      $('topupHistory').textContent = 'Chưa có lịch sử nạp tiền.';
+    }
+  } catch (e) {
+    $('topupMsg').textContent = 'Không tải được dữ liệu ví: ' + e.message;
+    log('Lỗi tải dữ liệu ví: ' + e.message);
+  }
+}
+$('authLogin').onclick = async () => {
+  const email = $('authEmail').value.trim();
+  const password = $('authPass').value;
+  if (!email || !password) { $('authMsg').textContent = 'Vui lòng nhập email và mật khẩu.'; return; }
+  $('authMsg').textContent = 'Đang đăng nhập...';
+  try {
+    const data = await sbRaw('/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    });
+    saveSession(data);
+    $('authPass').value = '';
+    $('authMsg').textContent = '';
+    renderAuth();
+    log('Đã đăng nhập ví Supabase.');
+    await loadWallet();
+  } catch (e) {
+    $('authMsg').textContent = 'Đăng nhập thất bại: ' + e.message;
+  }
+};
+$('authSignup').onclick = async () => {
+  const email = $('authEmail').value.trim();
+  const password = $('authPass').value;
+  if (!email || password.length < 6) { $('authMsg').textContent = 'Nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.'; return; }
+  $('authMsg').textContent = 'Đang đăng ký...';
+  try {
+    const data = await sbRaw('/auth/v1/signup', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    });
+    $('authPass').value = '';
+    if (data?.access_token) {
+      saveSession(data);
+      $('authMsg').textContent = '';
+      renderAuth();
+      log('Đã tạo tài khoản ví Supabase.');
+      await loadWallet();
+    } else {
+      $('authMsg').textContent = 'Đăng ký thành công! Vui lòng mở email xác nhận rồi đăng nhập.';
+      log('Đã đăng ký ví (chờ xác nhận email).');
+    }
+  } catch (e) {
+    $('authMsg').textContent = 'Đăng ký thất bại: ' + e.message;
+  }
+};
+$('authLogout').onclick = async () => {
+  try { if (session?.access_token) await sbRaw('/auth/v1/logout', { method: 'POST' }, true); } catch {}
+  saveSession(null);
+  renderAuth();
+  $('topupMsg').textContent = 'Đã đăng xuất ví.';
+  log('Đã đăng xuất ví Supabase.');
+};
+$('refreshBalance').onclick = async () => {
+  $('topupMsg').textContent = 'Đang cập nhật số dư...';
+  await loadWallet();
+  $('topupMsg').textContent = 'Đã làm mới số dư và lịch sử.';
+};
 
 async function api(path) {
-  // Khi tích hợp máy chủ thật, cập nhật hàm này và bổ sung connect-src trong CSP.
   if (path === 'status') return { configured: false };
 }
 async function checkStatus() {
   try {
     const s = await api('status');
     conn(s.configured ? 'Chưa kết nối' : 'CHƯA CẤU HÌNH');
-    $('msg').textContent = s.configured ? '' : '';
+    $('msg').textContent = '';
     log('Đã kiểm tra trạng thái kết nối.');
     return s;
   } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; log(e.message); }
 }
 
+function randomDigits(len) {
+  if (crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return String(arr[0] % (10 ** len)).padStart(len, '0');
+  }
+  return String(Math.floor(Math.random() * (10 ** len))).padStart(len, '0');
+}
 function makeMemo() {
-  const n = crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] % 1000000 : Math.floor(Math.random() * 1000000);
-  memoCode = `${BANK_CONFIG.memoPrefix} ${String(n).padStart(6, '0')}`;
+  memoCode = `${BANK_CONFIG.memoPrefix}${randomDigits(6)}`;
   $('bankMemo').textContent = memoCode;
 }
 function getBankAmount() {
@@ -258,36 +458,39 @@ $('bankCopyMemo').onclick = () => copyText(memoCode, 'nội dung chuyển khoả
 $('bankDoneBtn').onclick = async () => {
   const amount = getBankAmount();
   if (!amount) { $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (tối thiểu 10.000đ).'; $('bankAmount').focus(); return; }
-  const time = new Date().toLocaleTimeString('vi-VN');
-  const s = await checkStatus();
-  let statusText = 'Chưa cấu hình';
-  // Chỉ đối soát giao dịch qua backend / webhook (PayOS, SePay, Casso...)
-  if (s?.configured) {
-    try {
-      const res = await api('bankTopup', { amount, memo: memoCode });
-      statusText = res?.status || 'Chờ xác nhận';
-      if (typeof res?.balance === 'number') $('balance').textContent = fmtMoney(res.balance);
-      $('topupMsg').textContent = res?.message || 'Đã ghi nhận yêu cầu, đang chờ đối soát giao dịch.';
-      log(`Đã báo chuyển khoản ${fmtMoney(amount)} | ${memoCode} (${statusText}).`);
-    } catch (e) {
-      statusText = 'Thất bại';
-      $('topupMsg').textContent = e.message;
-      log('Kiểm tra chuyển khoản thất bại: ' + e.message);
+  if (!session?.user?.id) { $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi tạo đơn nạp.'; $('authEmail').focus(); return; }
+  $('bankDoneBtn').disabled = true;
+  try {
+    await sbAuthed('/rest/v1/topup_orders', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        method: 'bank',
+        amount,
+        memo: memoCode,
+        status: 'pending'
+      })
+    });
+    $('topupMsg').textContent = `Đã tạo đơn ${memoCode} (${fmtMoney(amount)}) ở trạng thái Chờ xác nhận. Sau khi chuyển đúng nội dung, bấm "Làm mới số dư".`;
+    log(`Đã tạo đơn CK ${fmtMoney(amount)} | ${memoCode}.`);
+    await loadWallet();
+  } catch (e) {
+    if (e.code === '23505') {
+      $('topupMsg').textContent = `Mã ${memoCode} đã được gửi trước đó. Bấm "Tạo mã nội dung mới" nếu bạn muốn tạo đơn khác.`;
+    } else {
+      $('topupMsg').textContent = 'Không tạo được đơn nạp: ' + e.message;
+      log('Lỗi tạo đơn CK: ' + e.message);
     }
-  } else {
-    $('topupMsg').textContent = 'Chưa cấu hình máy chủ đối soát chuyển khoản. Yêu cầu chưa được gửi.';
-    log(`Đã tạo yêu cầu chuyển khoản ${fmtMoney(amount)} | ${memoCode} (chưa cấu hình máy chủ).`);
+  } finally {
+    $('bankDoneBtn').disabled = false;
   }
-  $('topupLast').textContent = `${time} · CK ${fmtMoney(amount)}`;
-  topupItems.unshift(`${time} | Chuyển khoản ${fmtMoney(amount)} | ND: ${memoCode} | ${statusText}`);
-  $('topupHistory').textContent = topupItems.join('\n');
 };
 
 $('connect').onclick = async () => {
   store.set('user', $('remember').checked ? $('user').value : null);
   conn('Đang kết nối');
   const s = await checkStatus();
-  // Chỉ gửi mật khẩu khi đã có tích hợp chính thức
   if (s?.configured) {
     try { await api('connect', { username: $('user').value, password: $('pass').value }); conn('Đã kết nối'); }
     catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; }
@@ -306,7 +509,7 @@ $('topupClear').onclick = () => {
 };
 $('topupBtn').onclick = async () => {
   const type = $('cardType').value;
-  const amount = $('cardAmount').value;
+  const amount = Number($('cardAmount').value);
   const serial = $('cardSerial').value.trim();
   const pin = $('cardPin').value.trim();
   if (!serial || !pin) {
@@ -314,30 +517,37 @@ $('topupBtn').onclick = async () => {
     (!serial ? $('cardSerial') : $('cardPin')).focus();
     return;
   }
-  const time = new Date().toLocaleTimeString('vi-VN');
-  const s = await checkStatus();
-  let statusText = 'Chưa cấu hình';
-  // Chỉ gửi thông tin thẻ khi đã có máy chủ nạp thẻ được cấu hình chính thức
-  if (s?.configured) {
-    try {
-      const res = await api('topup', { type, amount: Number(amount), serial, pin });
-      statusText = res?.status || 'Đã gửi yêu cầu';
-      if (typeof res?.balance === 'number') $('balance').textContent = fmtMoney(res.balance);
-      $('topupMsg').textContent = res?.message || 'Đã gửi yêu cầu nạp thẻ.';
-      log(`Đã gửi thẻ ${type} ${fmtMoney(amount)} (${statusText}).`);
-    } catch (e) {
-      statusText = 'Thất bại';
-      $('topupMsg').textContent = e.message;
-      log('Nạp thẻ thất bại: ' + e.message);
-    }
-  } else {
-    $('topupMsg').textContent = 'Chưa cấu hình máy chủ nạp thẻ. Yêu cầu chưa được gửi.';
-    log(`Đã kiểm tra yêu cầu nạp thẻ ${type} ${fmtMoney(amount)} (chưa cấu hình máy chủ).`);
+  if (!session?.user?.id) {
+    $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi gửi yêu cầu.';
+    $('authEmail').focus();
+    return;
   }
-  $('topupLast').textContent = `${time} · ${type} ${fmtMoney(amount)}`;
-  topupItems.unshift(`${time} | Thẻ ${type} ${fmtMoney(amount)} | Seri: ${mask(serial)} | ${statusText}`);
-  $('topupHistory').textContent = topupItems.join('\n');
-  $('cardPin').value = '';
+  $('topupBtn').disabled = true;
+  try {
+    const cardMemo = `CARD${randomDigits(6)}${Date.now().toString(36).slice(-2).toUpperCase()}`;
+    await sbAuthed('/rest/v1/topup_orders', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        method: 'card',
+        amount,
+        memo: cardMemo,
+        card_type: type,
+        card_serial_masked: mask(serial),
+        status: 'pending'
+      })
+    });
+    $('topupMsg').textContent = 'Đã lưu yêu cầu thẻ cào (Chờ xác nhận). Mã PIN thẻ không được lưu hay gửi đi do chưa nối cổng gạch thẻ.';
+    log(`Đã lưu yêu cầu thẻ ${type} ${fmtMoney(amount)} (chờ xử lý).`);
+    await loadWallet();
+  } catch (e) {
+    $('topupMsg').textContent = 'Không lưu được yêu cầu thẻ cào: ' + e.message;
+    log('Lỗi lưu thẻ cào: ' + e.message);
+  } finally {
+    $('cardPin').value = '';
+    $('topupBtn').disabled = false;
+  }
 };
 $('remember').onchange = e => { if (!e.target.checked) store.set('user', null); };
 $('forget').onclick = () => { store.set('user', null); $('user').value = ''; $('remember').checked = false; };
@@ -345,8 +555,11 @@ $('clearLog').onclick = () => $('log').replaceChildren();
 $('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' })); a.download = 'ioe-bao-cao.txt'; a.click(); URL.revokeObjectURL(a.href); };
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
+loadSession();
 makeMemo();
 renderBank(false);
+renderAuth();
+if (session?.user?.id) loadWallet();
 checkStatus();
 </script>
 </body>
