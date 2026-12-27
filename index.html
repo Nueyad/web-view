@@ -21,13 +21,20 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 :focus-visible{outline:2px solid #4b9bd8;outline-offset:2px}
 .row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.bank-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:14px}
+.qr{display:grid;place-items:center;text-align:center;min-height:220px;padding:16px;border:1px dashed var(--line);border-radius:18px;background:rgba(0,0,0,.18);color:var(--mute);font-size:13px}
+.kv{display:grid;gap:10px}
+.kv .item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
+.kv .item div{min-width:0}.kv small{font-size:12px}.kv b{overflow-wrap:anywhere}
+.chip{padding:6px 11px;font-size:13px}
 .pill{padding:4px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
 .note{color:var(--mute);min-height:1.5em}
 details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 #log,pre{max-height:220px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--mute)}
-[hidden]{display:none}
-@media(max-width:700px){main,.grid2{grid-template-columns:1fr}section{padding:18px}}
+[hidden]{display:none!important}
+@media(max-width:700px){main,.grid2,.bank-layout{grid-template-columns:1fr}section{padding:18px}}
 </style>
 </head>
 <body>
@@ -59,38 +66,78 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
     <div class="row wrap"><button disabled>START AUTO SOLVER</button><button disabled>PAUSE</button><button disabled>RESUME</button><button disabled>STOP</button><button id="refresh">REFRESH SESSION</button></div>
   </section>
   <section class="glass wide" id="topup">
-    <h2>NẠP THẺ</h2>
+    <h2>NẠP TIỀN</h2>
     <dl>
       <div><dt>Trạng thái cổng nạp</dt><dd data-conn>Chưa kết nối</dd></div>
       <div><dt>Số dư</dt><dd id="balance">0đ</dd></div>
       <div><dt>Lần gửi gần nhất</dt><dd id="topupLast">Chưa có</dd></div>
     </dl>
-    <div class="grid2">
-      <label>Loại thẻ
-        <select id="cardType">
-          <option value="Viettel">Viettel</option>
-          <option value="Mobifone">Mobifone</option>
-        </select>
-      </label>
-      <label>Mệnh giá
-        <select id="cardAmount">
-          <option value="10000">10.000đ</option>
-          <option value="20000">20.000đ</option>
-          <option value="50000">50.000đ</option>
-          <option value="100000">100.000đ</option>
-          <option value="200000">200.000đ</option>
-          <option value="500000">500.000đ</option>
-        </select>
-      </label>
-      <label>Số seri<input id="cardSerial" autocomplete="off" placeholder="Nhập số seri trên thẻ"></label>
-      <label>Mã thẻ<span class="row"><input id="cardPin" type="password" autocomplete="off" placeholder="Nhập mã thẻ"><button id="pinEye" type="button">Hiện</button></span></label>
+    <div class="tabs" role="tablist">
+      <button id="tabBank" class="primary" type="button" role="tab" aria-selected="true">Chuyển khoản ngân hàng</button>
+      <button id="tabCard" type="button" role="tab" aria-selected="false">Thẻ cào</button>
     </div>
-    <div class="row wrap">
-      <button id="topupBtn" class="primary" type="button">NẠP THẺ</button>
-      <button id="topupClear" type="button">Xóa ô nhập</button>
+
+    <div id="panelBank" role="tabpanel">
+      <label>Số tiền muốn nạp (VNĐ)
+        <input id="bankAmount" type="number" min="10000" step="1000" value="50000">
+      </label>
+      <div class="row wrap" style="margin-bottom:16px">
+        <button class="chip amt" type="button" data-amt="20000">20.000đ</button>
+        <button class="chip amt" type="button" data-amt="50000">50.000đ</button>
+        <button class="chip amt" type="button" data-amt="100000">100.000đ</button>
+        <button class="chip amt" type="button" data-amt="200000">200.000đ</button>
+        <button class="chip amt" type="button" data-amt="500000">500.000đ</button>
+      </div>
+      <div class="bank-layout">
+        <div id="bankQr" class="qr">Chưa cấu hình tài khoản ngân hàng để tạo mã QR.</div>
+        <div class="kv">
+          <div class="item"><div><small>Ngân hàng</small><b id="bankName">Chưa cấu hình</b></div></div>
+          <div class="item"><div><small>Số tài khoản</small><b id="bankAcc">Chưa cấu hình</b></div><button id="bankCopyAcc" class="chip" type="button">Sao chép</button></div>
+          <div class="item"><div><small>Chủ tài khoản</small><b id="bankOwner">Chưa cấu hình</b></div></div>
+          <div class="item"><div><small>Số tiền</small><b id="bankAmtText">50.000đ</b></div><button id="bankCopyAmt" class="chip" type="button">Sao chép</button></div>
+          <div class="item"><div><small>Nội dung chuyển khoản</small><b id="bankMemo"></b></div><button id="bankCopyMemo" class="chip" type="button">Sao chép</button></div>
+        </div>
+      </div>
+      <div class="row wrap">
+        <button id="bankDoneBtn" class="primary" type="button">Tôi đã chuyển khoản</button>
+        <button id="bankNewMemo" type="button">Tạo mã nội dung mới</button>
+      </div>
     </div>
+
+    <div id="panelCard" role="tabpanel" hidden>
+      <div class="grid2">
+        <label>Loại thẻ
+          <select id="cardType">
+            <option value="Viettel">Viettel</option>
+            <option value="Mobifone">Mobifone</option>
+            <option value="Vinaphone">Vinaphone</option>
+            <option value="Vietnamobile">Vietnamobile</option>
+            <option value="Zing">Zing</option>
+            <option value="Garena">Garena</option>
+            <option value="Gate">Gate</option>
+          </select>
+        </label>
+        <label>Mệnh giá
+          <select id="cardAmount">
+            <option value="10000">10.000đ</option>
+            <option value="20000">20.000đ</option>
+            <option value="50000">50.000đ</option>
+            <option value="100000">100.000đ</option>
+            <option value="200000">200.000đ</option>
+            <option value="500000">500.000đ</option>
+          </select>
+        </label>
+        <label>Số seri<input id="cardSerial" autocomplete="off" placeholder="Nhập số seri trên thẻ"></label>
+        <label>Mã thẻ<span class="row"><input id="cardPin" type="password" autocomplete="off" placeholder="Nhập mã thẻ"><button id="pinEye" type="button">Hiện</button></span></label>
+      </div>
+      <div class="row wrap">
+        <button id="topupBtn" class="primary" type="button">NẠP THẺ</button>
+        <button id="topupClear" type="button">Xóa ô nhập</button>
+      </div>
+    </div>
+
     <p id="topupMsg" class="note" role="status"></p>
-    <pre id="topupHistory">Chưa có lịch sử nạp thẻ.</pre>
+    <pre id="topupHistory">Chưa có lịch sử nạp tiền.</pre>
   </section>
   <section class="glass">
     <h2>Kết quả</h2>
@@ -105,12 +152,23 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 <script>
 const $ = id => document.getElementById(id);
 
+// Điền thông tin ngân hàng khi đã có tài khoản nhận chính thức.
+// Để hiển thị ảnh QR động từ VietQR, cần bổ sung img-src https://img.vietqr.io vào CSP.
+const BANK_CONFIG = {
+  configured: false,
+  bankName: '',
+  accountNumber: '',
+  accountOwner: '',
+  memoPrefix: 'IOE'
+};
+
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
 const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
 const topupItems = [];
+let memoCode = '';
 
 async function api(path) {
   // Khi tích hợp máy chủ thật, cập nhật hàm này và bổ sung connect-src trong CSP.
@@ -125,6 +183,81 @@ async function checkStatus() {
     return s;
   } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; log(e.message); }
 }
+
+function makeMemo() {
+  const n = crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] % 1000000 : Math.floor(Math.random() * 1000000);
+  memoCode = `${BANK_CONFIG.memoPrefix} ${String(n).padStart(6, '0')}`;
+  $('bankMemo').textContent = memoCode;
+}
+function getBankAmount() {
+  const v = Math.floor(Number($('bankAmount').value));
+  return Number.isFinite(v) && v >= 10000 ? v : 0;
+}
+function renderBank() {
+  const amt = getBankAmount();
+  $('bankName').textContent = BANK_CONFIG.configured ? BANK_CONFIG.bankName : 'Chưa cấu hình';
+  $('bankAcc').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountNumber : 'Chưa cấu hình';
+  $('bankOwner').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountOwner : 'Chưa cấu hình';
+  $('bankAmtText').textContent = amt ? fmtMoney(amt) : 'Tối thiểu 10.000đ';
+  $('bankQr').textContent = BANK_CONFIG.configured
+    ? 'Bổ sung ảnh QR VietQR sau khi cấu hình backend và img-src trong CSP.'
+    : 'Chưa cấu hình tài khoản ngân hàng để tạo mã QR.';
+}
+async function copyText(value, label) {
+  if (!value) { $('topupMsg').textContent = `Chưa có ${label} để sao chép.`; return; }
+  try {
+    await navigator.clipboard.writeText(String(value));
+    $('topupMsg').textContent = `Đã sao chép ${label}.`;
+  } catch {
+    $('topupMsg').textContent = `Không tự động sao chép được. ${label}: ${value}`;
+  }
+}
+function setTab(mode) {
+  const isBank = mode === 'bank';
+  $('panelBank').hidden = !isBank;
+  $('panelCard').hidden = isBank;
+  $('tabBank').classList.toggle('primary', isBank);
+  $('tabCard').classList.toggle('primary', !isBank);
+  $('tabBank').setAttribute('aria-selected', isBank);
+  $('tabCard').setAttribute('aria-selected', !isBank);
+  $('topupMsg').textContent = '';
+}
+$('tabBank').onclick = () => setTab('bank');
+$('tabCard').onclick = () => setTab('card');
+document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; renderBank(); });
+$('bankAmount').oninput = renderBank;
+$('bankNewMemo').onclick = () => { makeMemo(); renderBank(); $('topupMsg').textContent = 'Đã tạo mã nội dung chuyển khoản mới.'; };
+$('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.configured ? BANK_CONFIG.accountNumber : '', 'số tài khoản');
+$('bankCopyAmt').onclick = () => copyText(getBankAmount() || '', 'số tiền');
+$('bankCopyMemo').onclick = () => copyText(memoCode, 'nội dung chuyển khoản');
+$('bankDoneBtn').onclick = async () => {
+  const amount = getBankAmount();
+  if (!amount) { $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (tối thiểu 10.000đ).'; $('bankAmount').focus(); return; }
+  const time = new Date().toLocaleTimeString('vi-VN');
+  const s = await checkStatus();
+  let statusText = 'Chưa cấu hình';
+  // Chỉ đối soát giao dịch qua backend / webhook (PayOS, SePay, Casso...)
+  if (s?.configured) {
+    try {
+      const res = await api('bankTopup', { amount, memo: memoCode });
+      statusText = res?.status || 'Chờ xác nhận';
+      if (typeof res?.balance === 'number') $('balance').textContent = fmtMoney(res.balance);
+      $('topupMsg').textContent = res?.message || 'Đã ghi nhận yêu cầu, đang chờ đối soát giao dịch.';
+      log(`Đã báo chuyển khoản ${fmtMoney(amount)} | ${memoCode} (${statusText}).`);
+    } catch (e) {
+      statusText = 'Thất bại';
+      $('topupMsg').textContent = e.message;
+      log('Kiểm tra chuyển khoản thất bại: ' + e.message);
+    }
+  } else {
+    $('topupMsg').textContent = 'Chưa cấu hình máy chủ đối soát chuyển khoản. Yêu cầu chưa được gửi.';
+    log(`Đã tạo yêu cầu chuyển khoản ${fmtMoney(amount)} | ${memoCode} (chưa cấu hình máy chủ).`);
+  }
+  $('topupLast').textContent = `${time} · CK ${fmtMoney(amount)}`;
+  topupItems.unshift(`${time} | Chuyển khoản ${fmtMoney(amount)} | ND: ${memoCode} | ${statusText}`);
+  $('topupHistory').textContent = topupItems.join('\n');
+};
+
 $('connect').onclick = async () => {
   store.set('user', $('remember').checked ? $('user').value : null);
   conn('Đang kết nối');
@@ -177,7 +310,7 @@ $('topupBtn').onclick = async () => {
     log(`Đã kiểm tra yêu cầu nạp thẻ ${type} ${fmtMoney(amount)} (chưa cấu hình máy chủ).`);
   }
   $('topupLast').textContent = `${time} · ${type} ${fmtMoney(amount)}`;
-  topupItems.unshift(`${time} | ${type} ${fmtMoney(amount)} | Seri: ${mask(serial)} | ${statusText}`);
+  topupItems.unshift(`${time} | Thẻ ${type} ${fmtMoney(amount)} | Seri: ${mask(serial)} | ${statusText}`);
   $('topupHistory').textContent = topupItems.join('\n');
   $('cardPin').value = '';
 };
@@ -187,6 +320,8 @@ $('clearLog').onclick = () => $('log').replaceChildren();
 $('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' })); a.download = 'ioe-bao-cao.txt'; a.click(); URL.revokeObjectURL(a.href); };
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
+makeMemo();
+renderBank();
 checkStatus();
 </script>
 </body>
