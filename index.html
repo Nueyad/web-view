@@ -15,19 +15,17 @@ main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-wid
 section{padding:24px}.wide{grid-column:1/-1}.login{grid-column:1/-1;justify-self:center;width:min(420px,100%);text-align:center}
 h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:0 0 14px}
 label{display:block;text-align:left;margin-bottom:12px}
-input:not([type=checkbox]):not([type=file]){width:100%;padding:11px 13px;margin-top:4px;border-radius:13px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit}
+input:not([type=checkbox]){width:100%;padding:11px 13px;margin-top:4px;border-radius:13px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit}
 button,summary{font:inherit;color:inherit;padding:9px 15px;border-radius:13px;border:1px solid var(--line);background:var(--glass);cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.login .primary{width:100%}
 :focus-visible{outline:2px solid #4b9bd8;outline-offset:2px}
-.row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}.file{margin:0}
+.row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}
 .pill{padding:4px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
 .note{color:var(--mute);min-height:1.5em}
 details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-progress{width:100%;height:8px;margin-top:16px;accent-color:#6fb3e8}
-.dot{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line)}.dot.ok{background:var(--blue)}.dot.no{background:var(--ink);color:var(--bg)}
 #log,pre{max-height:220px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--mute)}
-#toast{position:fixed;right:16px;bottom:16px;padding:14px 20px}[hidden]{display:none}
+[hidden]{display:none}
 @media(max-width:700px){main{grid-template-columns:1fr}section{padding:18px}}
 </style>
 </head>
@@ -60,15 +58,6 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:#6fb3e8}
     </dl>
     <div class="row wrap"><button disabled>START AUTO SOLVER</button><button disabled>PAUSE</button><button disabled>RESUME</button><button disabled>STOP</button><button id="refresh">REFRESH SESSION</button></div>
   </section>
-  <section class="glass wide">
-    <h2>Luyện tập và tiến trình</h2>
-    <div class="row wrap"><button id="start" class="primary">Bắt đầu</button><button id="pause">Tạm dừng</button><button id="resume">Tiếp tục</button><button id="stop">Dừng</button>
-      <label class="file">Nạp bộ câu hỏi (.json)<input id="file" type="file" accept=".json"></label></div>
-    <progress id="bar" value="0" max="1"></progress>
-    <p id="count">Bấm Bắt đầu để làm bài.</p>
-    <div id="dots" class="row wrap"></div>
-    <div id="question"></div>
-  </section>
   <section class="glass">
     <h2>Kết quả</h2>
     <dl>
@@ -79,41 +68,15 @@ progress{width:100%;height:8px;margin-top:16px;accent-color:#6fb3e8}
   </section>
   <section class="glass"><h2>Nhật ký hoạt động</h2><ol id="log"></ol></section>
 </main>
-<div id="toast" class="glass" role="alert" hidden></div>
 <script>
-// Luyện tập: người học tự trả lời, máy chủ chấm theo đáp án của bộ câu hỏi.
-let set = [
-  { q: 'She ___ to school every day.', options: ['go', 'goes', 'going'], a: 'goes' },
-  { q: 'I have lived here ___ 2020.', options: ['for', 'since', 'from'], a: 'since' },
-  { q: 'The opposite of "expensive" is ___.', a: 'cheap' },
-  { q: 'If it rains, we ___ at home.', options: ['stay', 'will stay', 'stayed'], a: 'will stay' }
-];
-const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
-const list = () => set.map(({ q, options }, id) => ({ id, q, options }));
-function load(items) {
-  const ok = Array.isArray(items) && items.length && items.length <= 500 &&
-    items.every(x => x && typeof x.q === 'string' && typeof x.a === 'string' && (!x.options || Array.isArray(x.options)));
-  if (!ok) throw new Error('Tệp phải là mảng JSON: [{"q":"...","options":["..."],"a":"..."}]');
-  set = items;
-  return list();
-}
-function check(id, answer) {
-  if (!set[id]) throw new Error('Không tìm thấy câu hỏi.');
-  return { correct: norm(answer) === norm(set[id].a) };
-}
-
 const $ = id => document.getElementById(id);
-let qs = [], results = [], i = 0, secs = 0, state = 'idle', busy = false, timer;
 
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
-const clock = () => String(secs / 60 | 0).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
 
-async function api(path, body) {
+async function api(path) {
   if (path === 'status') return { configured: false };
-  if (path === 'check') return check(body.id, body.answer);
-  return body ? load(body.questions) : list();
 }
 async function checkStatus() {
   try {
@@ -142,58 +105,11 @@ $('forget').onclick = () => { store.set('user', null); $('user').value = ''; $('
 $('clearLog').onclick = () => $('log').replaceChildren();
 const theme = t => { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'dark' ? 'Light Mode' : 'Dark Mode'; store.set('theme', t); };
 $('theme').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-
-function render() {
-  const n = results.filter(Boolean).length;
-  $('bar').max = qs.length || 1; $('bar').value = n;
-  $('count').textContent = qs.length ? `Đã xử lý ${n}, còn lại ${qs.length - n}` : 'Bấm Bắt đầu để làm bài.';
-  $('done').textContent = n; $('right').textContent = results.filter(r => r?.correct).length; $('time').textContent = clock();
-  $('dots').replaceChildren(...qs.map((_, k) => { const d = document.createElement('span'); d.className = 'dot' + (results[k] ? results[k].correct ? ' ok' : ' no' : ''); d.textContent = k + 1; d.title = results[k] ? results[k].correct ? 'Đúng' : 'Sai' : 'Chưa làm'; return d; }));
-  $('start').disabled = state === 'run' || state === 'pause';
-  $('file').disabled = !$('start').disabled ? false : true;
-  $('pause').disabled = state !== 'run'; $('resume').disabled = state !== 'pause'; $('stop').disabled = !['run', 'pause'].includes(state);
-}
-function ask() {
-  const q = qs[i], box = $('question'); box.replaceChildren();
-  if (state !== 'run') return;
-  const p = document.createElement('p'); p.textContent = `Câu ${i + 1}: ${q.q}`; box.append(p);
-  const row = document.createElement('div'); row.className = 'row wrap'; box.append(row);
-  const button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; row.append(b); };
-  if (q.options) q.options.forEach(o => button(o, () => answer(o)));
-  else { const inp = document.createElement('input'); inp.setAttribute('aria-label', 'Câu trả lời'); inp.onkeydown = e => { if (e.key === 'Enter') answer(inp.value); }; row.append(inp); button('Trả lời', () => answer(inp.value)); inp.focus(); }
-}
-async function answer(value) {
-  if (busy || state !== 'run' || !String(value).trim()) return;
-  busy = true;
-  try {
-    const { correct } = await api('check', { id: qs[i].id, answer: value });
-    results[i] = { q: qs[i].q, value, correct };
-    log(`Câu ${i + 1}: ${correct ? 'đúng' : 'sai'}`);
-    if (++i >= qs.length) finish('Hoàn thành bài luyện tập'); else ask();
-    render();
-  } catch (e) { log(e.message); }
-  busy = false;
-}
-function finish(title) {
-  state = 'idle'; clearInterval(timer); $('question').replaceChildren();
-  $('report').textContent = `${title}\nThời gian: ${clock()}\nĐúng: ${results.filter(r => r?.correct).length}/${results.filter(Boolean).length}\n` + results.map((r, k) => `Câu ${k + 1}: ${r.q} | ${r.value} | ${r.correct ? 'Đúng' : 'Sai'}`).join('\n');
-  $('export').disabled = false; $('toast').textContent = title; $('toast').hidden = false; setTimeout(() => $('toast').hidden = true, 3500); log(title);
-}
-const run = () => { state = 'run'; clearInterval(timer); timer = setInterval(() => { secs++; $('time').textContent = clock(); }, 1000); ask(); render(); };
-$('start').onclick = async () => { try { qs = await api('practice'); results = []; i = secs = 0; $('export').disabled = true; log('Bắt đầu luyện tập.'); run(); } catch (e) { log(e.message); } };
-$('pause').onclick = () => { state = 'pause'; clearInterval(timer); $('question').textContent = 'Đang tạm dừng.'; log('Tạm dừng.'); render(); };
-$('resume').onclick = () => { log('Tiếp tục.'); run(); };
-$('stop').onclick = () => { finish('Đã dừng bài luyện tập'); render(); };
-$('file').onchange = async e => {
-  try { qs = await api('practice', { questions: JSON.parse(await e.target.files[0].text()) }); results = []; i = secs = 0; log(`Đã nạp ${qs.length} câu.`); render(); }
-  catch (err) { log('Không nạp được tệp: ' + err.message); }
-  e.target.value = '';
-};
 $('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' })); a.download = 'ioe-bao-cao.txt'; a.click(); URL.revokeObjectURL(a.href); };
 
 theme(store.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
-render(); checkStatus();
+checkStatus();
 </script>
 </body>
 </html>
