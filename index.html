@@ -25,8 +25,10 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 .auth-bar p{margin:0 0 10px}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .bank-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:14px}
+.qr-wrap{display:grid;gap:8px}
 .qr{display:grid;place-items:center;text-align:center;min-height:220px;padding:12px;border:1px dashed var(--line);border-radius:18px;background:rgba(0,0,0,.18);color:var(--mute);font-size:13px}
 #bankQr img{display:block;width:100%;max-width:196px;height:auto;border-radius:12px;background:#fff;padding:6px}
+.qr-timer{text-align:center;padding:6px 10px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.18);font-size:13px;font-weight:600;color:var(--ink)}
 .kv{display:grid;gap:10px}
 .kv .item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
 .kv .item div{min-width:0}.kv small{font-size:12px}.kv b{overflow-wrap:anywhere}
@@ -114,18 +116,20 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
         <button class="chip amt" type="button" data-amt="500000">500.000đ</button>
       </div>
       <div class="bank-layout">
-        <div id="bankQr" class="qr">Đang tải mã QR...</div>
+        <div class="qr-wrap">
+          <div id="bankQr" class="qr">Bấm "Tạo mã QR nạp tiền" để bắt đầu.</div>
+          <div id="qrTimer" class="qr-timer" hidden>Hết hạn sau: 10:00</div>
+        </div>
         <div class="kv">
           <div class="item"><div><small>Ngân hàng</small><b id="bankName">MB Bank</b></div></div>
           <div class="item"><div><small>Số tài khoản</small><b id="bankAcc">0798453199</b></div><button id="bankCopyAcc" class="chip" type="button">Sao chép</button></div>
           <div class="item"><div><small>Chủ tài khoản</small><b id="bankOwner">NGUYEN VAN CONG THANH</b></div></div>
           <div class="item"><div><small>Số tiền</small><b id="bankAmtText">50.000đ</b></div><button id="bankCopyAmt" class="chip" type="button">Sao chép</button></div>
-          <div class="item"><div><small>Nội dung chuyển khoản</small><b id="bankMemo"></b></div><button id="bankCopyMemo" class="chip" type="button">Sao chép</button></div>
+          <div class="item"><div><small>Nội dung chuyển khoản</small><b id="bankMemo">Chưa tạo đơn</b></div><button id="bankCopyMemo" class="chip" type="button">Sao chép</button></div>
         </div>
       </div>
       <div class="row wrap">
-        <button id="bankDoneBtn" class="primary" type="button">Tôi đã chuyển khoản</button>
-        <button id="bankNewMemo" type="button">Tạo mã nội dung mới</button>
+        <button id="bankCreateBtn" class="primary" type="button">Tạo mã QR nạp tiền</button>
       </div>
     </div>
 
@@ -188,7 +192,8 @@ const BANK_CONFIG = {
   bankName: 'MB Bank',
   accountNumber: '0798453199',
   accountOwner: 'NGUYEN VAN CONG THANH',
-  memoPrefix: 'IOE'
+  memoPrefix: 'IOE',
+  qrTtlMs: 10 * 60 * 1000
 };
 
 const store = {
@@ -198,11 +203,16 @@ const store = {
 const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
 const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
+const fmtCountdown = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
 const statusLabel = { pending: 'Chờ xác nhận', paid: 'Thành công', failed: 'Thất bại' };
 const SESSION_KEY = 'ioe_sb_session';
+const ACTIVE_QR_KEY = 'ioe_active_qr';
 const knownStatuses = new Map();
-let session = null, memoCode = '', lastQrSrc = '', qrTimer, pollTimer = null;
+let session = null, activeQr = null, lastQrSrc = '', pollTimer = null, countdownTimer = null, creatingQr = false;
 
 function stopPolling() {
   clearInterval(pollTimer);
@@ -214,6 +224,21 @@ function syncPolling(hasPending) {
   pollTimer = setInterval(() => {
     if (!document.hidden && session?.user?.id) loadWallet(true);
   }, 5000);
+}
+function stopCountdown() {
+  clearInterval(countdownTimer);
+  countdownTimer = null;
+}
+function saveActiveQr(qr) {
+  activeQr = qr || null;
+  store.set(ACTIVE_QR_KEY, activeQr ? JSON.stringify(activeQr) : null);
+}
+function loadActiveQr() {
+  try {
+    const raw = store.get(ACTIVE_QR_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    activeQr = (parsed && session?.user?.id && parsed.userId === session.user.id) ? parsed : null;
+  } catch { activeQr = null; }
 }
 function saveSession(data) {
   if (!data?.access_token) {
@@ -275,12 +300,136 @@ async function sbAuthed(path, opts = {}) {
   } catch (e) {
     if (e.status === 401) {
       saveSession(null);
+      saveActiveQr(null);
       renderAuth();
       throw new Error('Phiên đăng nhập ví đã hết hạn. Vui lòng đăng nhập lại.');
     }
     throw e;
   }
 }
+
+function randomDigits(len) {
+  if (crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return String(arr[0] % (10 ** len)).padStart(len, '0');
+  }
+  return String(Math.floor(Math.random() * (10 ** len))).padStart(len, '0');
+}
+function getBankAmount() {
+  const v = Math.floor(Number($('bankAmount').value));
+  return Number.isFinite(v) && v >= 10000 ? v : 0;
+}
+function renderQrBox(placeholder) {
+  const box = $('bankQr');
+  $('bankName').textContent = BANK_CONFIG.bankName;
+  $('bankAcc').textContent = BANK_CONFIG.accountNumber;
+  $('bankOwner').textContent = BANK_CONFIG.accountOwner;
+
+  if (!activeQr) {
+    lastQrSrc = '';
+    const typed = getBankAmount();
+    $('bankAmtText').textContent = typed ? fmtMoney(typed) : 'Tối thiểu 10.000đ';
+    $('bankMemo').textContent = 'Chưa tạo đơn';
+    $('qrTimer').hidden = true;
+    stopCountdown();
+    box.textContent = placeholder || (session?.user?.id
+      ? 'Bấm "Tạo mã QR nạp tiền" để tạo đơn và hiển thị mã QR.'
+      : 'Đăng nhập ví Supabase để tạo mã QR nạp tiền.');
+    return;
+  }
+
+  $('bankAmtText').textContent = fmtMoney(activeQr.amount);
+  $('bankMemo').textContent = activeQr.memo;
+  $('qrTimer').hidden = false;
+  $('qrTimer').textContent = `Hết hạn sau: ${fmtCountdown(activeQr.expiresAt - Date.now())}`;
+
+  const acc = BANK_CONFIG.accountNumber.replace(/\s+/g, '');
+  const q = new URLSearchParams({
+    amount: String(activeQr.amount),
+    addInfo: activeQr.memo,
+    accountName: BANK_CONFIG.accountOwner
+  });
+  const src = `https://img.vietqr.io/image/${encodeURIComponent(BANK_CONFIG.bankId)}-${encodeURIComponent(acc)}-qr_only.png?${q}`;
+  if (src !== lastQrSrc) {
+    lastQrSrc = src;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = `Mã QR VietQR ${BANK_CONFIG.bankName}`;
+    img.onerror = () => {
+      lastQrSrc = '';
+      box.textContent = 'Không tải được mã QR. Vui lòng kiểm tra kết nối mạng.';
+    };
+    box.replaceChildren(img);
+  }
+  startCountdown();
+}
+function startCountdown() {
+  if (countdownTimer) return;
+  countdownTimer = setInterval(() => {
+    if (!activeQr || !session?.user?.id) { stopCountdown(); return; }
+    const left = activeQr.expiresAt - Date.now();
+    if (left <= 0) {
+      stopCountdown();
+      createQrOrder(true);
+      return;
+    }
+    $('qrTimer').textContent = `Hết hạn sau: ${fmtCountdown(left)}`;
+  }, 1000);
+}
+async function createQrOrder(isAutoRenew = false) {
+  if (creatingQr) return;
+  if (!session?.user?.id) {
+    $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi tạo mã QR.';
+    $('authEmail').focus();
+    return;
+  }
+  const amount = isAutoRenew ? (activeQr?.amount || getBankAmount()) : getBankAmount();
+  if (!amount) {
+    $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (tối thiểu 10.000đ).';
+    $('bankAmount').focus();
+    return;
+  }
+  creatingQr = true;
+  $('bankCreateBtn').disabled = true;
+  const oldMemo = activeQr?.memo;
+  try {
+    const memo = `${BANK_CONFIG.memoPrefix}${randomDigits(6)}`;
+    await sbAuthed('/rest/v1/topup_orders', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        method: 'bank',
+        amount,
+        memo,
+        status: 'pending'
+      })
+    });
+    knownStatuses.set(memo, 'pending');
+    saveActiveQr({
+      userId: session.user.id,
+      amount,
+      memo,
+      expiresAt: Date.now() + BANK_CONFIG.qrTtlMs
+    });
+    $('bankAmount').value = amount;
+    renderQrBox();
+    const note = isAutoRenew
+      ? `Mã ${oldMemo} đã hết hạn 10 phút — đã tự tạo mã mới ${memo} (${fmtMoney(amount)}).`
+      : `Đã tạo mã QR ${memo} (${fmtMoney(amount)}). Hiệu lực 10 phút — chuyển xong web sẽ tự xác nhận.`;
+    $('topupMsg').textContent = note;
+    log(isAutoRenew ? `Tự gia hạn QR mới ${memo} (${fmtMoney(amount)}).` : `Đã tạo QR nạp ${fmtMoney(amount)} | ${memo}.`);
+    await loadWallet(true);
+  } catch (e) {
+    $('topupMsg').textContent = 'Không tạo được mã QR nạp tiền: ' + e.message;
+    log('Lỗi tạo QR: ' + e.message);
+  } finally {
+    creatingQr = false;
+    $('bankCreateBtn').disabled = false;
+  }
+}
+
 function renderAuth() {
   const loggedIn = Boolean(session?.user?.id);
   $('authPanel').hidden = loggedIn;
@@ -288,10 +437,15 @@ function renderAuth() {
   $('authUser').textContent = loggedIn ? (session.user.email || session.user.id) : '';
   if (!loggedIn) {
     stopPolling();
+    stopCountdown();
     knownStatuses.clear();
+    saveActiveQr(null);
     $('balance').textContent = '0đ';
     $('topupHistory').textContent = 'Đăng nhập ví để xem lịch sử nạp tiền.';
+  } else {
+    loadActiveQr();
   }
+  renderQrBox();
 }
 async function loadWallet(silent = false) {
   if (!session?.user?.id) return;
@@ -305,19 +459,25 @@ async function loadWallet(silent = false) {
 
     const list = orders || [];
     const hadSnapshot = knownStatuses.size > 0;
+    let activePaidMsg = '';
     for (const o of list) {
       const prev = knownStatuses.get(o.memo);
       if (hadSnapshot && prev === 'pending' && o.status === 'paid') {
         const label = o.method === 'bank' ? 'chuyển khoản' : `thẻ ${o.card_type || ''}`.trim();
-        $('topupMsg').textContent = `Đã nhận ${label} ${fmtMoney(o.amount)} (${o.memo})! Số dư đã được cộng tự động.`;
+        const msg = `Đã nhận ${label} ${fmtMoney(o.amount)} (${o.memo})! Số dư đã được cộng tự động.`;
+        $('topupMsg').textContent = msg;
         log(`Đã tự xác nhận ${label} ${fmtMoney(o.amount)} | ${o.memo}.`);
-        if (o.method === 'bank' && o.memo === memoCode) {
-          makeMemo();
-          renderBank(false);
-        }
+        if (activeQr && o.memo === activeQr.memo) activePaidMsg = msg;
+      }
+      if (activeQr && o.memo === activeQr.memo && o.status !== 'pending') {
+        saveActiveQr(null);
+        renderQrBox(o.status === 'paid'
+          ? 'Đã nhận tiền thành công! Bấm "Tạo mã QR nạp tiền" nếu muốn nạp thêm.'
+          : 'Đơn này đã kết thúc. Bấm "Tạo mã QR nạp tiền" để tạo đơn mới.');
       }
       knownStatuses.set(o.memo, o.status);
     }
+    if (activePaidMsg) $('topupMsg').textContent = activePaidMsg;
 
     if (list.length) {
       $('topupHistory').textContent = list.map(o => {
@@ -339,7 +499,10 @@ async function loadWallet(silent = false) {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && session?.user?.id) loadWallet(true);
+  if (!document.hidden && session?.user?.id) {
+    if (activeQr && activeQr.expiresAt <= Date.now()) createQrOrder(true);
+    loadWallet(true);
+  }
 });
 $('authLogin').onclick = async () => {
   const email = $('authEmail').value.trim();
@@ -412,59 +575,6 @@ async function checkStatus() {
   } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; log(e.message); }
 }
 
-function randomDigits(len) {
-  if (crypto?.getRandomValues) {
-    const arr = new Uint32Array(1);
-    crypto.getRandomValues(arr);
-    return String(arr[0] % (10 ** len)).padStart(len, '0');
-  }
-  return String(Math.floor(Math.random() * (10 ** len))).padStart(len, '0');
-}
-function makeMemo() {
-  memoCode = `${BANK_CONFIG.memoPrefix}${randomDigits(6)}`;
-  $('bankMemo').textContent = memoCode;
-}
-function getBankAmount() {
-  const v = Math.floor(Number($('bankAmount').value));
-  return Number.isFinite(v) && v >= 10000 ? v : 0;
-}
-function updateQr(amt) {
-  const box = $('bankQr');
-  if (!BANK_CONFIG.configured || !amt) {
-    lastQrSrc = '';
-    box.textContent = amt
-      ? 'Chưa cấu hình tài khoản ngân hàng để tạo mã QR.'
-      : 'Nhập số tiền tối thiểu 10.000đ để tạo mã QR.';
-    return;
-  }
-  const acc = BANK_CONFIG.accountNumber.replace(/\s+/g, '');
-  const q = new URLSearchParams({
-    amount: String(amt),
-    addInfo: memoCode,
-    accountName: BANK_CONFIG.accountOwner
-  });
-  const src = `https://img.vietqr.io/image/${encodeURIComponent(BANK_CONFIG.bankId)}-${encodeURIComponent(acc)}-qr_only.png?${q}`;
-  if (src === lastQrSrc) return;
-  lastQrSrc = src;
-  const img = document.createElement('img');
-  img.src = src;
-  img.alt = `Mã QR VietQR ${BANK_CONFIG.bankName}`;
-  img.onerror = () => {
-    lastQrSrc = '';
-    box.textContent = 'Không tải được mã QR. Vui lòng kiểm tra kết nối mạng.';
-  };
-  box.replaceChildren(img);
-}
-function renderBank(deferQr) {
-  const amt = getBankAmount();
-  $('bankName').textContent = BANK_CONFIG.configured ? BANK_CONFIG.bankName : 'Chưa cấu hình';
-  $('bankAcc').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountNumber : 'Chưa cấu hình';
-  $('bankOwner').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountOwner : 'Chưa cấu hình';
-  $('bankAmtText').textContent = amt ? fmtMoney(amt) : 'Tối thiểu 10.000đ';
-  clearTimeout(qrTimer);
-  if (deferQr) qrTimer = setTimeout(() => updateQr(amt), 250);
-  else updateQr(amt);
-}
 async function copyText(value, label) {
   if (!value) { $('topupMsg').textContent = `Chưa có ${label} để sao chép.`; return; }
   try {
@@ -484,46 +594,24 @@ function setTab(mode) {
   $('tabCard').setAttribute('aria-selected', !isBank);
   $('topupMsg').textContent = '';
 }
+function onAmountChange() {
+  if (activeQr) {
+    const typed = getBankAmount();
+    if (typed && typed !== activeQr.amount) {
+      $('topupMsg').textContent = `QR hiện tại đang khóa ở ${fmtMoney(activeQr.amount)}. Bấm "Tạo mã QR nạp tiền" để tạo mã mới với ${fmtMoney(typed)}.`;
+    }
+  } else {
+    renderQrBox();
+  }
+}
 $('tabBank').onclick = () => setTab('bank');
 $('tabCard').onclick = () => setTab('card');
-document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; renderBank(false); });
-$('bankAmount').oninput = () => renderBank(true);
-$('bankNewMemo').onclick = () => { makeMemo(); renderBank(false); $('topupMsg').textContent = 'Đã tạo mã nội dung chuyển khoản mới.'; };
-$('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.configured ? BANK_CONFIG.accountNumber.replace(/\s+/g, '') : '', 'số tài khoản');
-$('bankCopyAmt').onclick = () => copyText(getBankAmount() || '', 'số tiền');
-$('bankCopyMemo').onclick = () => copyText(memoCode, 'nội dung chuyển khoản');
-$('bankDoneBtn').onclick = async () => {
-  const amount = getBankAmount();
-  if (!amount) { $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (tối thiểu 10.000đ).'; $('bankAmount').focus(); return; }
-  if (!session?.user?.id) { $('topupMsg').textContent = 'Vui lòng đăng nhập ví Supabase ở phía trên trước khi tạo đơn nạp.'; $('authEmail').focus(); return; }
-  $('bankDoneBtn').disabled = true;
-  try {
-    await sbAuthed('/rest/v1/topup_orders', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        method: 'bank',
-        amount,
-        memo: memoCode,
-        status: 'pending'
-      })
-    });
-    knownStatuses.set(memoCode, 'pending');
-    $('topupMsg').textContent = `Đã tạo đơn ${memoCode} (${fmtMoney(amount)}). Hệ thống sẽ tự kiểm tra mỗi 5 giây sau khi bạn chuyển khoản đúng nội dung.`;
-    log(`Đã tạo đơn CK ${fmtMoney(amount)} | ${memoCode}.`);
-    await loadWallet();
-  } catch (e) {
-    if (e.code === '23505') {
-      $('topupMsg').textContent = `Mã ${memoCode} đã được gửi trước đó. Bấm "Tạo mã nội dung mới" nếu bạn muốn tạo đơn khác.`;
-    } else {
-      $('topupMsg').textContent = 'Không tạo được đơn nạp: ' + e.message;
-      log('Lỗi tạo đơn CK: ' + e.message);
-    }
-  } finally {
-    $('bankDoneBtn').disabled = false;
-  }
-};
+document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; onAmountChange(); });
+$('bankAmount').oninput = onAmountChange;
+$('bankCreateBtn').onclick = () => createQrOrder(false);
+$('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.accountNumber.replace(/\s+/g, ''), 'số tài khoản');
+$('bankCopyAmt').onclick = () => copyText(activeQr?.amount || getBankAmount() || '', 'số tiền');
+$('bankCopyMemo').onclick = () => copyText(activeQr?.memo || '', 'nội dung chuyển khoản');
 
 $('connect').onclick = async () => {
   store.set('user', $('remember').checked ? $('user').value : null);
@@ -595,10 +683,11 @@ $('export').onclick = () => { const a = document.createElement('a'); a.href = UR
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
 loadSession();
-makeMemo();
-renderBank(false);
 renderAuth();
-if (session?.user?.id) loadWallet();
+if (session?.user?.id) {
+  if (activeQr && activeQr.expiresAt <= Date.now()) createQrOrder(true);
+  loadWallet();
+}
 checkStatus();
 </script>
 </body>
