@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://img.vietqr.io; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IOE TOOL</title><style>
 :root{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--line:rgba(255,255,255,.12);color-scheme:dark}
 *{box-sizing:border-box}
@@ -23,7 +23,8 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .bank-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:14px}
-.qr{display:grid;place-items:center;text-align:center;min-height:220px;padding:16px;border:1px dashed var(--line);border-radius:18px;background:rgba(0,0,0,.18);color:var(--mute);font-size:13px}
+.qr{display:grid;place-items:center;text-align:center;min-height:220px;padding:12px;border:1px dashed var(--line);border-radius:18px;background:rgba(0,0,0,.18);color:var(--mute);font-size:13px}
+#bankQr img{display:block;width:100%;max-width:196px;height:auto;border-radius:12px;background:#fff;padding:6px}
 .kv{display:grid;gap:10px}
 .kv .item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
 .kv .item div{min-width:0}.kv small{font-size:12px}.kv b{overflow-wrap:anywhere}
@@ -89,7 +90,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
         <button class="chip amt" type="button" data-amt="500000">500.000đ</button>
       </div>
       <div class="bank-layout">
-        <div id="bankQr" class="qr">Chưa cấu hình tài khoản ngân hàng để tạo mã QR.</div>
+        <div id="bankQr" class="qr">Đang tải mã QR...</div>
         <div class="kv">
           <div class="item"><div><small>Ngân hàng</small><b id="bankName">Techcombank</b></div></div>
           <div class="item"><div><small>Số tài khoản</small><b id="bankAcc">1907 6874 2810 15</b></div><button id="bankCopyAcc" class="chip" type="button">Sao chép</button></div>
@@ -152,13 +153,12 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 <script>
 const $ = id => document.getElementById(id);
 
-// Điền thông tin ngân hàng khi đã có tài khoản nhận chính thức.
-// Để hiển thị ảnh QR động từ VietQR, cần bổ sung img-src https://img.vietqr.io vào CSP.
 const BANK_CONFIG = {
-  configured: false,
-  bankName: '',
-  accountNumber: '',
-  accountOwner: '',
+  configured: true,
+  bankId: 'TCB',
+  bankName: 'Techcombank',
+  accountNumber: '1907 6874 2810 15',
+  accountOwner: 'NGUYEN VAN CONG THANH',
   memoPrefix: 'IOE'
 };
 
@@ -168,7 +168,7 @@ const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textCo
 const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
 const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
 const topupItems = [];
-let memoCode = '';
+let memoCode = '', lastQrSrc = '', qrTimer;
 
 async function api(path) {
   // Khi tích hợp máy chủ thật, cập nhật hàm này và bổ sung connect-src trong CSP.
@@ -193,15 +193,42 @@ function getBankAmount() {
   const v = Math.floor(Number($('bankAmount').value));
   return Number.isFinite(v) && v >= 10000 ? v : 0;
 }
-function renderBank() {
+function updateQr(amt) {
+  const box = $('bankQr');
+  if (!BANK_CONFIG.configured || !amt) {
+    lastQrSrc = '';
+    box.textContent = amt
+      ? 'Chưa cấu hình tài khoản ngân hàng để tạo mã QR.'
+      : 'Nhập số tiền tối thiểu 10.000đ để tạo mã QR.';
+    return;
+  }
+  const acc = BANK_CONFIG.accountNumber.replace(/\s+/g, '');
+  const q = new URLSearchParams({
+    amount: String(amt),
+    addInfo: memoCode,
+    accountName: BANK_CONFIG.accountOwner
+  });
+  const src = `https://img.vietqr.io/image/${encodeURIComponent(BANK_CONFIG.bankId)}-${encodeURIComponent(acc)}-qr_only.png?${q}`;
+  if (src === lastQrSrc) return;
+  lastQrSrc = src;
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = `Mã QR VietQR ${BANK_CONFIG.bankName}`;
+  img.onerror = () => {
+    lastQrSrc = '';
+    box.textContent = 'Không tải được mã QR. Vui lòng kiểm tra kết nối mạng.';
+  };
+  box.replaceChildren(img);
+}
+function renderBank(deferQr) {
   const amt = getBankAmount();
   $('bankName').textContent = BANK_CONFIG.configured ? BANK_CONFIG.bankName : 'Chưa cấu hình';
   $('bankAcc').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountNumber : 'Chưa cấu hình';
   $('bankOwner').textContent = BANK_CONFIG.configured ? BANK_CONFIG.accountOwner : 'Chưa cấu hình';
   $('bankAmtText').textContent = amt ? fmtMoney(amt) : 'Tối thiểu 10.000đ';
-  $('bankQr').textContent = BANK_CONFIG.configured
-    ? 'Bổ sung ảnh QR VietQR sau khi cấu hình backend và img-src trong CSP.'
-    : 'Chưa cấu hình tài khoản ngân hàng để tạo mã QR.';
+  clearTimeout(qrTimer);
+  if (deferQr) qrTimer = setTimeout(() => updateQr(amt), 250);
+  else updateQr(amt);
 }
 async function copyText(value, label) {
   if (!value) { $('topupMsg').textContent = `Chưa có ${label} để sao chép.`; return; }
@@ -224,10 +251,10 @@ function setTab(mode) {
 }
 $('tabBank').onclick = () => setTab('bank');
 $('tabCard').onclick = () => setTab('card');
-document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; renderBank(); });
-$('bankAmount').oninput = renderBank;
-$('bankNewMemo').onclick = () => { makeMemo(); renderBank(); $('topupMsg').textContent = 'Đã tạo mã nội dung chuyển khoản mới.'; };
-$('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.configured ? BANK_CONFIG.accountNumber : '', 'số tài khoản');
+document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; renderBank(false); });
+$('bankAmount').oninput = () => renderBank(true);
+$('bankNewMemo').onclick = () => { makeMemo(); renderBank(false); $('topupMsg').textContent = 'Đã tạo mã nội dung chuyển khoản mới.'; };
+$('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.configured ? BANK_CONFIG.accountNumber.replace(/\s+/g, '') : '', 'số tài khoản');
 $('bankCopyAmt').onclick = () => copyText(getBankAmount() || '', 'số tiền');
 $('bankCopyMemo').onclick = () => copyText(memoCode, 'nội dung chuyển khoản');
 $('bankDoneBtn').onclick = async () => {
@@ -321,7 +348,7 @@ $('export').onclick = () => { const a = document.createElement('a'); a.href = UR
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
 makeMemo();
-renderBank();
+renderBank(false);
 checkStatus();
 </script>
 </body>
