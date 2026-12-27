@@ -122,15 +122,8 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 
     <div id="panelBank" role="tabpanel">
       <label>Số tiền muốn nạp (VNĐ)
-        <input id="bankAmount" type="number" min="10000" step="1000" value="50000">
+        <input id="bankAmount" type="number" min="10000" max="500000" step="1000" placeholder="10.000 - 500.000">
       </label>
-      <div class="row wrap" style="margin-bottom:16px">
-        <button class="chip amt" type="button" data-amt="20000">20.000đ</button>
-        <button class="chip amt" type="button" data-amt="50000">50.000đ</button>
-        <button class="chip amt" type="button" data-amt="100000">100.000đ</button>
-        <button class="chip amt" type="button" data-amt="200000">200.000đ</button>
-        <button class="chip amt" type="button" data-amt="500000">500.000đ</button>
-      </div>
       <div class="bank-layout">
         <div class="qr-wrap">
           <div id="bankQr" class="qr">Bấm "Tạo mã QR nạp tiền" để bắt đầu.</div>
@@ -140,7 +133,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
           <div class="item"><div><small>Ngân hàng</small><b id="bankName">MB Bank</b></div></div>
           <div class="item"><div><small>Số tài khoản</small><b id="bankAcc">0798453199</b></div><button id="bankCopyAcc" class="chip" type="button">Sao chép</button></div>
           <div class="item"><div><small>Chủ tài khoản</small><b id="bankOwner">NGUYEN VAN CONG THANH</b></div></div>
-          <div class="item"><div><small>Số tiền</small><b id="bankAmtText">50.000đ</b></div><button id="bankCopyAmt" class="chip" type="button">Sao chép</button></div>
+          <div class="item"><div><small>Số tiền</small><b id="bankAmtText">10.000đ - 500.000đ</b></div><button id="bankCopyAmt" class="chip" type="button">Sao chép</button></div>
           <div class="item"><div><small>Nội dung chuyển khoản</small><b id="bankMemo">Chưa tạo đơn</b></div><button id="bankCopyMemo" class="chip" type="button">Sao chép</button></div>
         </div>
       </div>
@@ -436,7 +429,7 @@ function randomDigits(len) {
 }
 function getBankAmount() {
   const v = Math.floor(Number($('bankAmount').value));
-  return Number.isFinite(v) && v >= 10000 ? v : 0;
+  return Number.isFinite(v) && v >= 10000 && v <= 500000 ? v : 0;
 }
 function renderQrBox(placeholder) {
   const box = $('bankQr');
@@ -447,7 +440,7 @@ function renderQrBox(placeholder) {
   if (!activeQr) {
     lastQrSrc = '';
     const typed = getBankAmount();
-    $('bankAmtText').textContent = typed ? fmtMoney(typed) : 'Tối thiểu 10.000đ';
+    $('bankAmtText').textContent = typed ? fmtMoney(typed) : '10.000đ - 500.000đ';
     $('bankMemo').textContent = 'Chưa tạo đơn';
     $('qrTimer').hidden = true;
     stopCountdown();
@@ -504,7 +497,7 @@ async function createQrOrder(isAutoRenew = false) {
   }
   const amount = isAutoRenew ? (activeQr?.amount || getBankAmount()) : getBankAmount();
   if (!amount) {
-    $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (tối thiểu 10.000đ).';
+    $('topupMsg').textContent = 'Vui lòng nhập số tiền hợp lệ (từ 10.000đ đến 500.000đ).';
     $('bankAmount').focus();
     return;
   }
@@ -695,7 +688,6 @@ function onAmountChange() {
 }
 $('tabBank').onclick = () => setTab('bank');
 $('tabCard').onclick = () => setTab('card');
-document.querySelectorAll('.amt').forEach(b => b.onclick = () => { $('bankAmount').value = b.dataset.amt; onAmountChange(); });
 $('bankAmount').oninput = onAmountChange;
 $('bankCreateBtn').onclick = () => createQrOrder(false);
 $('bankCopyAcc').onclick = () => copyText(BANK_CONFIG.accountNumber.replace(/\s+/g, ''), 'số tài khoản');
