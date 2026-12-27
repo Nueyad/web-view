@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IOE TOOL</title><style>
-:root{--bg:#eef1f5;--ink:#111418;--mute:#626b77;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.85);--blue:#a9d4f5;--line:rgba(20,30,45,.12);color-scheme:light}
-[data-theme=dark]{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--line:rgba(255,255,255,.12);color-scheme:dark}
+:root{--bg:#0e1013;--ink:#f2f4f7;--mute:#9aa3ae;--glass:rgba(38,42,49,.55);--edge:rgba(255,255,255,.14);--blue:#355f80;--line:rgba(255,255,255,.12);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;padding:16px;min-height:100vh;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(circle at 12% 8%,var(--blue),transparent 38%),radial-gradient(circle at 90% 70%,#9aa6b555,transparent 42%),var(--bg) fixed}
 .glass{background:var(--glass);backdrop-filter:blur(28px) saturate(150%);-webkit-backdrop-filter:blur(28px) saturate(150%);border:1px solid var(--line);border-radius:26px;box-shadow:inset 0 1px 1px var(--edge),0 18px 50px -30px #0007}
@@ -15,25 +14,26 @@ main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-wid
 section{padding:24px}.wide{grid-column:1/-1}.login{grid-column:1/-1;justify-self:center;width:min(420px,100%);text-align:center}
 h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:0 0 14px}
 label{display:block;text-align:left;margin-bottom:12px}
-input:not([type=checkbox]){width:100%;padding:11px 13px;margin-top:4px;border-radius:13px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit}
+input:not([type=checkbox]),select{width:100%;padding:11px 13px;margin-top:4px;border-radius:13px;border:1px solid var(--line);background:var(--glass);color:inherit;font:inherit}
+option{background:#1b1f25;color:#f2f4f7}
 button,summary{font:inherit;color:inherit;padding:9px 15px;border-radius:13px;border:1px solid var(--line);background:var(--glass);cursor:pointer}
 button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.login .primary{width:100%}
 :focus-visible{outline:2px solid #4b9bd8;outline-offset:2px}
 .row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .pill{padding:4px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
 .note{color:var(--mute);min-height:1.5em}
 details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 #log,pre{max-height:220px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--mute)}
 [hidden]{display:none}
-@media(max-width:700px){main{grid-template-columns:1fr}section{padding:18px}}
+@media(max-width:700px){main,.grid2{grid-template-columns:1fr}section{padding:18px}}
 </style>
 </head>
 <body>
 <header class="glass">
-  <div class="brand"><span class="logo">IOE</span><div><b>IOE TOOL</b>
+  <div class="brand"><span class="logo">IOE</span><div><b>IOE TOOL</b></div></div>
   <span class="pill" data-conn>Đang kiểm tra</span>
-  <button id="theme">Dark Mode</button>
   <details><summary>Cài đặt</summary><div class="menu glass">
     <button id="forget">Xóa tài khoản đã nhớ</button><button id="clearLog">Xóa nhật ký</button>
   </div></details>
@@ -58,6 +58,45 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
     </dl>
     <div class="row wrap"><button disabled>START AUTO SOLVER</button><button disabled>PAUSE</button><button disabled>RESUME</button><button disabled>STOP</button><button id="refresh">REFRESH SESSION</button></div>
   </section>
+  <section class="glass wide" id="topup">
+    <h2>NẠP THẺ</h2>
+    <dl>
+      <div><dt>Trạng thái cổng nạp</dt><dd data-conn>Chưa kết nối</dd></div>
+      <div><dt>Số dư</dt><dd id="balance">0đ</dd></div>
+      <div><dt>Lần gửi gần nhất</dt><dd id="topupLast">Chưa có</dd></div>
+    </dl>
+    <div class="grid2">
+      <label>Loại thẻ
+        <select id="cardType">
+          <option value="Viettel">Viettel</option>
+          <option value="Mobifone">Mobifone</option>
+          <option value="Vinaphone">Vinaphone</option>
+          <option value="Vietnamobile">Vietnamobile</option>
+          <option value="Zing">Zing</option>
+          <option value="Garena">Garena</option>
+          <option value="Gate">Gate</option>
+        </select>
+      </label>
+      <label>Mệnh giá
+        <select id="cardAmount">
+          <option value="10000">10.000đ</option>
+          <option value="20000">20.000đ</option>
+          <option value="50000">50.000đ</option>
+          <option value="100000">100.000đ</option>
+          <option value="200000">200.000đ</option>
+          <option value="500000">500.000đ</option>
+        </select>
+      </label>
+      <label>Số seri<input id="cardSerial" autocomplete="off" placeholder="Nhập số seri trên thẻ"></label>
+      <label>Mã thẻ<span class="row"><input id="cardPin" type="password" autocomplete="off" placeholder="Nhập mã thẻ"><button id="pinEye" type="button">Hiện</button></span></label>
+    </div>
+    <div class="row wrap">
+      <button id="topupBtn" class="primary" type="button">NẠP THẺ</button>
+      <button id="topupClear" type="button">Xóa ô nhập</button>
+    </div>
+    <p id="topupMsg" class="note" role="status"></p>
+    <pre id="topupHistory">Chưa có lịch sử nạp thẻ.</pre>
+  </section>
   <section class="glass">
     <h2>Kết quả</h2>
     <dl>
@@ -74,8 +113,12 @@ const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
+const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
+const mask = s => s.length > 4 ? '*'.repeat(s.length - 4) + s.slice(-4) : '****';
+const topupItems = [];
 
 async function api(path) {
+  // Khi tích hợp máy chủ thật, cập nhật hàm này và bổ sung connect-src trong CSP.
   if (path === 'status') return { configured: false };
 }
 async function checkStatus() {
@@ -100,14 +143,54 @@ $('connect').onclick = async () => {
 };
 $('refresh').onclick = checkStatus;
 $('eye').onclick = () => { const p = $('pass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('eye').textContent = show ? 'Ẩn' : 'Hiện'; };
+$('pinEye').onclick = () => { const p = $('cardPin'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('pinEye').textContent = show ? 'Ẩn' : 'Hiện'; };
+$('topupClear').onclick = () => {
+  $('cardSerial').value = '';
+  $('cardPin').value = '';
+  $('cardPin').type = 'password';
+  $('pinEye').textContent = 'Hiện';
+  $('topupMsg').textContent = '';
+};
+$('topupBtn').onclick = async () => {
+  const type = $('cardType').value;
+  const amount = $('cardAmount').value;
+  const serial = $('cardSerial').value.trim();
+  const pin = $('cardPin').value.trim();
+  if (!serial || !pin) {
+    $('topupMsg').textContent = 'Vui lòng nhập đầy đủ số seri và mã thẻ.';
+    (!serial ? $('cardSerial') : $('cardPin')).focus();
+    return;
+  }
+  const time = new Date().toLocaleTimeString('vi-VN');
+  const s = await checkStatus();
+  let statusText = 'Chưa cấu hình';
+  // Chỉ gửi thông tin thẻ khi đã có máy chủ nạp thẻ được cấu hình chính thức
+  if (s?.configured) {
+    try {
+      const res = await api('topup', { type, amount: Number(amount), serial, pin });
+      statusText = res?.status || 'Đã gửi yêu cầu';
+      if (typeof res?.balance === 'number') $('balance').textContent = fmtMoney(res.balance);
+      $('topupMsg').textContent = res?.message || 'Đã gửi yêu cầu nạp thẻ.';
+      log(`Đã gửi thẻ ${type} ${fmtMoney(amount)} (${statusText}).`);
+    } catch (e) {
+      statusText = 'Thất bại';
+      $('topupMsg').textContent = e.message;
+      log('Nạp thẻ thất bại: ' + e.message);
+    }
+  } else {
+    $('topupMsg').textContent = 'Chưa cấu hình máy chủ nạp thẻ. Yêu cầu chưa được gửi.';
+    log(`Đã kiểm tra yêu cầu nạp thẻ ${type} ${fmtMoney(amount)} (chưa cấu hình máy chủ).`);
+  }
+  $('topupLast').textContent = `${time} · ${type} ${fmtMoney(amount)}`;
+  topupItems.unshift(`${time} | ${type} ${fmtMoney(amount)} | Seri: ${mask(serial)} | ${statusText}`);
+  $('topupHistory').textContent = topupItems.join('\n');
+  $('cardPin').value = '';
+};
 $('remember').onchange = e => { if (!e.target.checked) store.set('user', null); };
 $('forget').onclick = () => { store.set('user', null); $('user').value = ''; $('remember').checked = false; };
 $('clearLog').onclick = () => $('log').replaceChildren();
-const theme = t => { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'dark' ? 'Light Mode' : 'Dark Mode'; store.set('theme', t); };
-$('theme').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' })); a.download = 'ioe-bao-cao.txt'; a.click(); URL.revokeObjectURL(a.href); };
 
-theme(store.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
 checkStatus();
 </script>
