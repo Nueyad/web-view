@@ -37,7 +37,6 @@ button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--blue)}.l
 .note{color:var(--mute);min-height:1.5em;margin-bottom:0}
 details{position:relative}summary{list-style:none}.menu{position:absolute;right:0;top:46px;display:grid;gap:6px;padding:10px;width:230px}
 dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt{color:var(--mute);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-#log,pre{max-height:220px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--mute)}
 .pay-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(6,8,12,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:overlayIn .22s ease-out}
 .pay-card{position:relative;width:min(360px,100%);padding:34px 28px 26px;text-align:center;border-radius:28px;border:1px solid rgba(74,222,128,.35);background:rgba(24,29,36,.88);box-shadow:inset 0 1px 1px rgba(255,255,255,.16),0 24px 70px -20px rgba(0,0,0,.8),0 0 60px -24px rgba(74,222,128,.55);animation:popIn .45s cubic-bezier(.18,.89,.32,1.28) both;overflow:hidden}
 .pay-icon{position:relative;width:88px;height:88px;margin:0 auto 18px;display:grid;place-items:center}
@@ -66,7 +65,7 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
   <div class="brand"><span class="logo">IOE</span><div><b>IOE TOOL</b></div></div>
   <span class="pill" data-conn>Đang kiểm tra</span>
   <details><summary>Cài đặt</summary><div class="menu glass">
-    <button id="forget">Xóa tài khoản đã nhớ</button><button id="clearLog">Xóa nhật ký</button>
+    <button id="forget">Xóa tài khoản đã nhớ</button>
   </div></details>
 </header>
 <main>
@@ -186,15 +185,6 @@ dl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}dl div{flex:1 1 130px}dt
 
     <p id="topupMsg" class="note" role="status"></p>
   </section>
-  <section class="glass">
-    <h2>Kết quả</h2>
-    <dl>
-      <div><dt>Đã xử lý</dt><dd id="done">0</dd></div><div><dt>Trả lời đúng</dt><dd id="right">0</dd></div><div><dt>Thời gian</dt><dd id="time">00:00</dd></div>
-    </dl>
-    <pre id="report">Chưa có báo cáo.</pre>
-    <button id="export" disabled>Xuất báo cáo</button>
-  </section>
-  <section class="glass"><h2>Nhật ký hoạt động</h2><ol id="log"></ol></section>
 </main>
 
 <div id="payOverlay" class="pay-overlay" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
@@ -237,7 +227,6 @@ const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
 };
-const log = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + t; $('log').prepend(li); };
 const conn = t => document.querySelectorAll('[data-conn]').forEach(e => e.textContent = t);
 const fmtMoney = n => Number(n).toLocaleString('vi-VN') + 'đ';
 const fmtCountdown = ms => {
@@ -484,11 +473,9 @@ async function createQrOrder(isAutoRenew = false) {
     $('topupMsg').textContent = isAutoRenew
       ? `Mã ${oldMemo} đã hết hạn 10 phút — đã tự tạo mã mới ${memo} (${fmtMoney(amount)}).`
       : `Đã tạo mã QR ${memo} (${fmtMoney(amount)}). Hiệu lực 10 phút.`;
-    log(isAutoRenew ? `Tự gia hạn QR mới ${memo} (${fmtMoney(amount)}).` : `Đã tạo QR nạp ${fmtMoney(amount)} | ${memo}.`);
     await loadWallet(true);
   } catch (e) {
     $('topupMsg').textContent = 'Không tạo được mã QR nạp tiền: ' + e.message;
-    log('Lỗi tạo QR: ' + e.message);
   } finally {
     creatingQr = false;
     $('bankCreateBtn').disabled = false;
@@ -527,8 +514,6 @@ async function loadWallet(silent = false) {
     for (const o of list) {
       const prev = knownStatuses.get(o.memo);
       if (hadSnapshot && prev === 'pending' && o.status === 'paid') {
-        const label = o.method === 'bank' ? 'chuyển khoản' : `thẻ ${o.card_type || ''}`.trim();
-        log(`Đã tự xác nhận ${label} ${fmtMoney(o.amount)} | ${o.memo}.`);
         paidEvent = o;
       }
       if (activeQr && o.memo === activeQr.memo && o.status !== 'pending') {
@@ -547,7 +532,6 @@ async function loadWallet(silent = false) {
   } catch (e) {
     if (!silent) {
       $('topupMsg').textContent = 'Không tải được dữ liệu ví: ' + e.message;
-      log('Lỗi tải dữ liệu ví: ' + e.message);
     }
   }
 }
@@ -571,7 +555,6 @@ $('authLogin').onclick = async () => {
     $('authPass').value = '';
     $('authMsg').textContent = '';
     renderAuth();
-    log('Đã đăng nhập ví Supabase.');
     await loadWallet();
   } catch (e) {
     $('authMsg').textContent = 'Đăng nhập thất bại: ' + e.message;
@@ -592,11 +575,9 @@ $('authSignup').onclick = async () => {
       saveSession(data);
       $('authMsg').textContent = '';
       renderAuth();
-      log('Đã tạo tài khoản ví Supabase.');
       await loadWallet();
     } else {
       $('authMsg').textContent = 'Đăng ký thành công! Vui lòng mở email xác nhận rồi đăng nhập.';
-      log('Đã đăng ký ví (chờ xác nhận email).');
     }
   } catch (e) {
     $('authMsg').textContent = 'Đăng ký thất bại: ' + e.message;
@@ -607,7 +588,6 @@ $('authLogout').onclick = async () => {
   saveSession(null);
   renderAuth();
   $('topupMsg').textContent = 'Đã đăng xuất ví.';
-  log('Đã đăng xuất ví Supabase.');
 };
 $('refreshBalance').onclick = async () => {
   $('topupMsg').textContent = 'Đang cập nhật số dư...';
@@ -623,9 +603,8 @@ async function checkStatus() {
     const s = await api('status');
     conn(s.configured ? 'Chưa kết nối' : 'CHƯA CẤU HÌNH');
     $('msg').textContent = '';
-    log('Đã kiểm tra trạng thái kết nối.');
     return s;
-  } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; log(e.message); }
+  } catch (e) { conn('Kết nối thất bại'); $('msg').textContent = e.message; }
 }
 
 async function copyText(value, label) {
@@ -719,11 +698,9 @@ $('topupBtn').onclick = async () => {
     });
     knownStatuses.set(cardMemo, 'pending');
     $('topupMsg').textContent = 'Đã gửi yêu cầu thẻ cào. Mã PIN thẻ không được lưu hay gửi đi do chưa nối cổng gạch thẻ.';
-    log(`Đã lưu yêu cầu thẻ ${type} ${fmtMoney(amount)}.`);
     await loadWallet();
   } catch (e) {
     $('topupMsg').textContent = 'Không lưu được yêu cầu thẻ cào: ' + e.message;
-    log('Lỗi lưu thẻ cào: ' + e.message);
   } finally {
     $('cardPin').value = '';
     $('topupBtn').disabled = false;
@@ -731,8 +708,6 @@ $('topupBtn').onclick = async () => {
 };
 $('remember').onchange = e => { if (!e.target.checked) store.set('user', null); };
 $('forget').onclick = () => { store.set('user', null); $('user').value = ''; $('remember').checked = false; };
-$('clearLog').onclick = () => $('log').replaceChildren();
-$('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' })); a.download = 'ioe-bao-cao.txt'; a.click(); URL.revokeObjectURL(a.href); };
 
 if (store.get('user')) { $('user').value = store.get('user'); $('remember').checked = true; }
 loadSession();
